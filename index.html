@@ -1,316 +1,128 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-currency="CNY">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>SWAP 市場點數｜人民幣與美元兌台幣</title>
-<style>
-*{box-sizing:border-box}
-:root{--ink:#142f42;--text:#456074;--faint:#647b8a;--rule:#dce5ea;--teal:#006b60;--pale:#e3f4ef;--bg:#f3f7f8}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main,.nav,footer{width:min(1100px,93%);margin:auto}
-header{background:white;border-bottom:1px solid var(--rule)}
-.nav,.flex,.row,.pair,.logo,.pill,.tag{display:flex;align-items:center}
-.nav,.flex{justify-content:space-between;gap:12px}
-.nav{height:78px}
-.logo{gap:10px;font-size:18px;font-weight:650;letter-spacing:.2px}
-.logo b{font-size:22px;letter-spacing:1px}
-.logo svg{width:39px}
-.row{gap:12px;flex-wrap:wrap}
-button{font:inherit;color:inherit;cursor:pointer;background:none;border:none;white-space:nowrap;border-radius:8px;font-size:14px;font-weight:600}
-button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #156eb9;outline-offset:2px}
-button:hover{background:#dbece8}
-.pair,.pill{border-radius:11px;gap:2px;background:#edf2f4;padding:4px;color:var(--text)}
-.pair button{padding:8px 22px}
-.pair button[aria-pressed=true]{color:white;background:var(--teal)}
-.pill button{font-size:13px;padding:5px 13px}
-.pill button[aria-pressed=true]{background:white;color:var(--teal);box-shadow:0 1px 4px #172f401e}
-button:disabled{opacity:.45;cursor:default}
-#check{border:1px solid var(--rule);padding:8px 12px}
-h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,31px);letter-spacing:-.8px;line-height:1.35}h2{font-size:19px;letter-spacing:-.2px}
-.tray{margin:25px 0 18px}
-.tray .flex{align-items:flex-end}
-.sub{color:var(--text);font-size:13px;margin-top:6px}
-.tag{font-size:13px;background:var(--pale);padding:4px 11px;border-radius:18px;color:var(--teal);font-weight:600;gap:6px;width:fit-content}
-.tag:before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
-.tag.late,#notice{color:#89460d;background:#fff2d9}
-#notice{padding:12px 18px;border-radius:8px;margin-bottom:16px}
-.panel,article{background:white;border:1px solid var(--rule);border-radius:16px;box-shadow:0 3px 9px #14384f04;min-width:0}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-article{padding:18px 21px}
-.t{font-weight:700;letter-spacing:.3px;white-space:nowrap}
-.t i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--c)}
-article .t+small{font-size:12px;font-weight:400;margin-left:10px;color:var(--faint)}
-.value{font-size:clamp(25px,3.3vw,37px);line-height:1.5;letter-spacing:-1px;font-weight:650;white-space:nowrap}
-.spark{width:28%;height:26px}
-.sm{font-size:13px;color:var(--text)}
-.up{color:#007569}.down{color:#af5111}.muted{color:var(--faint)}
-.panel{padding:21px 24px;margin-top:16px}
-#legend button{padding:5px 9px}#legend button[aria-pressed=false]{opacity:.5;text-decoration:line-through}
-#legend{display:flex;gap:4px}
-#chart{width:100%;height:248px;touch-action:pan-y;display:block;overflow:visible;margin:15px 0 4px}
-#chart text{font-size:12px;fill:var(--faint)}
-#chart:focus-visible{outline:2px solid var(--teal)}
-#reading{background:#f4f8fa;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:24px;font-size:14px;flex-wrap:wrap;padding:9px}
-#reading b{margin-right:6px}
-#reading span{white-space:nowrap}
-table{width:100%;border-collapse:collapse;white-space:nowrap;margin-top:13px;text-align:right}
-td,th{padding:12px 15px;border-bottom:1px solid #e6ecef}
-th{font-size:13px;color:var(--text);font-weight:600;background:#f6f9fa}
-td:first-child,th:first-child{text-align:left}
-td{font-weight:600}tr:last-child td{border:none}
-td small{display:block;font-weight:500;font-size:12px}
-td span{display:inline-block;min-width:16px}
-#prediction td{font-size:17px}
-#prediction th:first-child{border-radius:9px 0 0 9px}
-#prediction th:last-child{border-radius:0 9px 9px 0}
-.ai{color:var(--teal);font-size:14px;border:1px solid #bedcd6;background:#ecf7f5;border-radius:7px;padding:3px 8px;margin-right:9px;vertical-align:2px}
-details.panel{padding-block:16px}
-summary{cursor:pointer;font-weight:650}
-.scroll{max-height:400px;overflow:auto}
-.scroll th{position:sticky;top:0}
-.scroll td{padding-block:9px;font-size:14px}
-a{color:var(--teal);text-decoration:underline;text-underline-offset:3px}
-footer{padding:20px 0 38px;font-size:13px;color:var(--text)}
-footer .links{display:flex;gap:18px;margin-top:7px;flex-wrap:wrap}
-[hidden]{display:none!important}
-@media(max-width:760px){
-.nav{height:auto;min-height:68px;flex-wrap:wrap;padding-block:10px}
-.logo span,.pair .code{display:none}
-.pair button{padding:7px 14px}
-.cards{gap:6px}
-article{padding:12px 8px}
-article .t+small,.spark{display:none}
-.value{font-size:clamp(15px,3.5vw,26px);letter-spacing:-.6px;margin:6px 0}
-article .sm{font-size:12px}
-article .sm b{display:block}
-.panel{padding:16px 12px;margin-top:12px}
-.tray{margin:18px 0 14px}
-.tray>.flex,.sectiontop{flex-wrap:wrap;align-items:start}
-.tray>.flex{gap:10px}
-#chart{height:225px}
-#reading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;text-align:center;font-size:12px}
-#reading>strong{grid-column:1/-1;margin-bottom:4px}#reading b{display:block}
-th,td{padding:10px 6px;font-size:12px}
-#prediction td{font-size:clamp(12px,3vw,15px)}
-#prediction td small{font-size:11px}
-#prediction th{font-size:12px}
-#history table{min-width:495px}
-h2{font-size:17px}
-#legend button{padding:4px;font-size:13px}
-#legend i,.t i{width:8px;height:8px;margin-right:4px}
-.sm,.sub{font-size:12px}
-.pill{width:100%}.pill button{flex:1;padding-inline:4px}
-}
-@media(max-width:420px){
-.logo svg{width:31px}.logo{gap:6px}.logo b{font-size:18px}.nav{gap:5px}
-.pair button{padding:6px 10px;font-size:13px}
-#check{padding:6px;font-size:12px}
-.nav .row{gap:6px}
-article .t{font-size:14px}
-.value{font-size:4vw;letter-spacing:-.55px}
-#prediction td,#prediction th{padding-inline:2px}
-#prediction td:first-child i{display:none}
-#prediction td small{font-size:10px}
-}
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<script defer src="./online.js"></script>
+<title>人民幣兌台幣｜SWAP 點數</title>
+<link rel="stylesheet" href="./sell-buy.css">
+<link rel="stylesheet" href="./forecast.css">
+<script defer src="./sell-buy.js"></script>
+<script defer src="./forecast.js"></script>
 </head>
 <body>
-<header><div class="nav">
-<div class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#006b60"/><path d="M9 14h22l-6-6M31 26H9l6 6" stroke="white" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>SWAP</b><span>市場點數</span></div>
-<div class="row"><div class="pair" aria-label="幣別"><button data-c="CNY" aria-pressed="true">人民幣 <span class="code">CNY</span></button><button data-c="USD" aria-pressed="false">美元 <span class="code">USD</span></button></div><button id="check">↻ 更新</button></div>
+<header><div class="wrap">
+ <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#106458"/><path d="M8 13h19l-5-5M28 23H9l5 5" fill="none" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>SWAP <span>點數</span></div>
+ <nav aria-label="看板"><a href="./index.html" id="CNY">人民幣 <small>CNY</small></a><a href="./usd.html" id="USD">美元 <small>USD</small></a><a href="./fx.html">即時匯率</a></nav>
+ <button class="refresh" id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>更新資料</button>
 </div></header>
 <main>
-<div class="tray"><div class="flex">
-<div><div class="row"><h1 id="title">市場參考點數</h1><span class="tag" id="status" role="status">讀取中</span></div><p id="stamp" class="sub">正在取得已發布資料…</p></div>
-<div class="pill" id="slots" aria-label="顯示時段"><button data-s="latest" aria-pressed="true">最新</button><button data-s="am">10:00</button><button data-s="noon">13:00</button><button data-s="close">收盤</button></div>
-</div></div>
-<p id="notice" role="alert" hidden></p>
-<div id="body" hidden>
-<section class="cards" id="cards" aria-label="各期點數"></section>
-<section class="panel">
-<div class="flex sectiontop"><div><h2>近 30 天點數走勢</h2><div class="sub" id="period"></div></div><div id="legend" aria-label="顯示或隱藏天期"></div></div>
-<svg id="chart" tabindex="0" role="img" aria-label="三個天期的每日走勢。可用左右鍵逐筆查看。"></svg>
-<div id="reading"></div></section>
-<section class="panel">
-<div class="flex sectiontop"><h2><span class="ai">AI</span>未來兩個營業日預測</h2><span class="sm" id="basis"></span></div>
-<div id="prediction"></div><p class="sub" id="note"></p>
-</section>
-<details class="panel" id="history"><summary>早午與收盤紀錄</summary><div class="scroll" id="records"></div><p class="sub">列出實際取得的牌告時間。早午採定時資料，收盤另外列示。缺少的時段以「—」顯示。</p></details>
-</div><noscript>請啟用 JavaScript 以查看市場點數。</noscript>
+ <div class="heading">
+  <div><h1>人民幣兌台幣 <small>SELL / BUY</small></h1>
+   <p id="stamp" role="status">正在讀取臺銀牌告…</p></div>
+  <button id="sbAdd" class="btn btnPrimary" disabled>＋ 記錄銀行報價</button>
+ </div>
+ <p id="notice" role="status" hidden></p>
+ <section aria-label="最新點數" id="summary">
+  <div class="session"><h2 id="sessionLabel">最新估值</h2>
+   <div class="toggles" aria-label="估值時段"><button id="am" aria-pressed="true">上午 10:00</button><button id="noon" aria-pressed="false">下午 13:00</button></div>
+  </div>
+  <div id="cards"><p>讀取 1M、3M、6M 估值…</p></div>
+  <p class="caption" id="direction">點數為遠期減即期，每 1 人民幣折合台幣。資料僅供參考。</p>
+ </section>
+ <section class="panel outlook" aria-labelledby="forecastTitle">
+  <div class="outlookHead">
+   <h2 id="forecastTitle"><span>AI 預測</span>未來兩個營業日的收盤點數</h2>
+   <p id="forecastStamp"></p>
+  </div>
+  <p id="forecastState" role="status">正在讀取臺銀公開行情…</p>
+  <div id="forecastBody" hidden>
+   <table class="outlookTable" aria-label="人民幣未來兩個營業日的預測與相對變化">
+    <thead id="forecastHead"></thead><tbody id="forecastRows"></tbody>
+   </table>
+   <p id="forecastNote"></p>
+   <details id="forecastReview">
+    <summary>查看回測表現與參考範圍</summary>
+    <p id="forecastScore"></p>
+    <div class="scroller" tabindex="0" role="region" aria-label="各天期回測表現">
+     <table class="outlookStats">
+      <thead><tr><th>天期</th><th>預測日期</th><th>參考範圍</th><th>AI 平均誤差</th><th>維持原值誤差</th><th>方向判對</th><th>回測筆數</th></tr></thead>
+      <tbody id="forecastErrors"></tbody>
+     </table>
+    </div>
+    <p>平均絕對誤差越小越好，綠色標出較小值。方向只統計實際有漲跌的日子。參考範圍採過去約八成的誤差幅度，未來仍可能超出。</p>
+    <p>回測逐日使用當時已公布的臺銀收盤資料。盤中預測尚未單獨回測。</p>
+   </details>
+  </div>
+ </section>
+ <section class="panel graph">
+  <div class="chartTop">
+   <h2 id="plotTitle">近 30 天點數走勢</h2>
+   <div class="toggles" id="terms" role="group" aria-label="選擇走勢圖天期">
+    <button aria-pressed="true">全部</button>
+    <button aria-pressed="false" class="tenor" data-tenor="1M">1M</button>
+    <button aria-pressed="false" class="tenor" data-tenor="3M">3M</button>
+    <button aria-pressed="false" class="tenor" data-tenor="6M">6M</button>
+   </div>
+  </div>
+  <div class="legend"><span id="amKey">上午 10:00</span><span id="noonKey">下午 13:00</span><span id="closeKey" hidden>收盤回算</span><label id="bankKey" hidden><input type="checkbox" id="showBank"> 顯示銀行詢價</label><small id="range"></small></div>
+  <div id="sbPlot" aria-label="用左右鍵逐筆查看點數" role="group"><svg role="img" aria-labelledby="plotTitle range trend"></svg><div id="sbTip" aria-live="polite" aria-atomic="true" hidden></div></div>
+  <p id="trend" class="caption"></p>
+  <p id="closeHint" class="caption" hidden>空心圓代表用臺銀收盤牌告回算的估值，僅作走勢參考，不列入早、午紀錄。</p>
+ </section>
+ <section id="sbBook" class="panel" aria-labelledby="sbBookTitle">
+  <div class="sbBookTop">
+   <h2 id="sbBookTitle">每日點數紀錄</h2>
+   <select id="sbMonth" aria-label="紀錄月份"></select>
+  </div>
+  <div class="sbBookScroll" tabindex="0" role="region" aria-label="每日兩次的點數，最新日期在前">
+   <table aria-label="人民幣 SELL/BUY 每日點數">
+    <thead><tr class="sbGroups"><th scope="col" rowspan="2">日期</th><th scope="colgroup" colspan="3">上午 10:00</th><th scope="colgroup" colspan="3">下午 13:00</th></tr>
+     <tr class="sbMaturities"><th class="sbMobile">時段</th><th scope="col">1M</th><th scope="col">3M</th><th scope="col">6M</th><th scope="col">1M</th><th scope="col">3M</th><th scope="col">6M</th></tr></thead>
+    <tbody id="sbCalendar"></tbody>
+   </table>
+  </div>
+  <p id="sbBookHint">「回算」依歷史牌告補算。「補抓」使用當時段稍後的牌告。缺值不以收盤價替代。缺少牌告時不補造紀錄。</p>
+  <details id="sbOld" hidden><summary>舊時段公開行情回算（14:00、18:00）</summary>
+   <div class="scroller"><table><thead><tr><th>日期與時段</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody id="sbOldRows"></tbody></table></div>
+  </details>
+ </section>
+ <section class="panel drawer">
+  <details id="context"><summary>匯率與利率參考</summary>
+   <div id="ratesBox">讀取中…</div>
+   <p id="rateHelp"></p>
+   <a href="./tools.html#history" data-tool="history">查看國際匯率與歷史行情 ↗</a>
+  </details>
+  <details id="more"><summary>更多工具</summary>
+   <p>這兩項工具獨立運作，不會改變上方估值。</p>
+   <a data-tool="modelA" href="./tools.html#modelA">模型 A · 人民幣收盤分析 <span>用利率及期貨交叉估算，再比對臺銀收盤。</span></a>
+   <a data-tool="quotes" href="./tools.html#quotes">TMU · 銀行詢價比價 <span>比較各家銀行的實際報價和台幣差額。</span></a>
+  </details>
+ </section>
+ <footer>雲端定時更新　·　個人詢價只存於此瀏覽器　·　估值僅供參考，實際成交請向銀行確認。</footer>
 </main>
-<footer>單位為每 1 外幣折合的台幣價差，方向採遠期減即期。市場基準由臺銀牌告推估，30、90、180 天近似合約月份。資料定時更新，成交前請向銀行確認實際報價。
-<div class="links"><a href="https://rate.bot.com.tw/xrt/forward/CNY" target="_blank" rel="noopener">臺銀人民幣牌告 ↗</a><a href="https://rate.bot.com.tw/xrt/forward/USD" target="_blank" rel="noopener">臺銀美元牌告 ↗</a></div>
-</footer>
-<script>
-'use strict';
-const $=id=>document.getElementById(id);
-const tenors=['1M','3M','6M'], colors=['#007769','#345bc5','#be6007'];
-const slots=['am','noon','close'], names={am:'上午',noon:'下午',close:'收盤'};
-const fmt=n=>(n<0?'−':n>0?'+':'')+(Math.abs(n)/1e6).toFixed(6);
-const label=i=>'<span class="t" style="--c:'+colors[i]+'"><i></i>'+tenors[i]+'</span>';
-const short=ds=>ds.slice(5,10).replace('-','/');
-const today=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10);
-const hhmm=()=>new Date(Date.now()+8*3600000).toISOString().slice(11,16);
-const tone=n=>n===0?'muted':n>0?'up':'down';
-const drawList=(fn)=>tenors.map((_,i)=>fn(i)).join('');
-const table=(head,rows)=>'<table><thead><tr>'+head.map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
-let code=location.hash==='#USD'?'USD':'CNY',slot='latest',snapshot=null,failed=false;
-let active=[true,true,true],data=[],cursor=0,chartX=[],fetching=false;
-function warn(text){
-  $('notice').textContent=text;
-  $('notice').hidden=!text;
-}
-function checkSnapshot(s){
-  if(s.version!==1||!/^\d{4}-\d\d-\d\d$/.test(s.asOf)||!/^\d{4}-\d\d-\d\d$/.test(s.nextBusinessDay))throw Error();
-  const valid=v=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<1e8);
-  for(const c of ['CNY','USD']){
-    const b=s.boards[c],f=b.forecast;
-    if(!b.history.length||b.history.length>30)throw Error();
-    for(const row of b.history){
-      if(!/^\d{4}-\d\d-\d\d$/.test(row.date)||!slots.some(k=>row[k]))throw Error();
-      for(const k of slots)if(row[k]&&(!/^\d\d:\d\d$/.test(row[k].time)||!valid(row[k].points)))throw Error();
-    }
-    if(!slots.includes(f.slot)||!/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(f.stamp)||!valid(f.base)||f.days.length!==2||
-      !f.days.every(d=>/^\d{4}-\d\d-\d\d$/.test(d.date)&&valid(d.points)&&valid(d.mae)))throw Error();
-  }
-  return s;
-}
-function spark(i){
-  const vals=data.slice(-9).map(x=>x.points[i]),lo=Math.min(...vals),range=Math.max(1,Math.max(...vals)-lo);
-  return '<svg class="spark" viewBox="0 0 76 26" aria-hidden="true"><polyline points="'+
-    vals.map((y,k)=>(2+72*k/Math.max(1,vals.length-1))+','+(23-20*(y-lo)/range)).join(' ')+
-    '" stroke="'+colors[i]+'" fill="none" stroke-width="2" stroke-linejoin="round"/></svg>';
-}
-function render(){
-  if(!snapshot)return;
-  const b=snapshot.boards[code],end=b.history.at(-1);
-  const now=today(),clock=hhmm(),expired=now>=snapshot.nextBusinessDay&&clock>='10:30'||now>snapshot.nextBusinessDay;
-  const behind=expired||(snapshot.tradingDay&&now===snapshot.asOf&&now>end.date&&clock>='10:30')||
-    end.date===now&&((clock>='10:30'&&!end.am)||(clock>='13:30'&&!end.noon)||(clock>='16:45'&&!end.close));
-  const all=b.history.flatMap(d=>slots.filter(k=>d[k]).map(k=>({day:d.date,slot:k,...d[k]})));
-  data=b.history.flatMap(d=>{
-    const k=slot==='latest'?slots.findLast(k=>d[k]):slot;
-    return d[k]?[{day:d.date,slot:k,...d[k]}]:[];
-  });
-  if(!data.length){slot='latest';return render()}
-  const last=data.at(-1),prev=data.at(-2);
-  $('body').hidden=false;
-  $('title').textContent=code==='CNY'?'人民幣兌台幣':'美元兌台幣';
-  $('status').textContent=failed?'連線中斷':behind?'部分資料待更新':last.day!==now?'最近紀錄':last.slot==='close'?'已收盤':'定時參考';
-  $('status').classList.toggle('late',failed||behind);
-  $('stamp').textContent=code+'/TWD　·　'+last.day+' '+names[last.slot]+' '+last.time+' 牌告　·　台北時間';
-  let messages=[];
-  if(failed)messages.push('無法取得更新，以下保留上次讀取的資料。');
-  if(behind)messages.push('尚未取得全部預期時段的牌告，請留意日期與時間。');
-  if(slot!=='latest'&&last.day!==end.date)messages.push('最近資料日缺少此時段，顯示 '+last.day+' 的紀錄。');
-  if(last.day!==now&&!behind&&slot==='latest')messages.push('目前顯示最近一個有資料的營業日。');
-  warn(messages.join(' '));
-  document.querySelectorAll('[data-c]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.c===code));
-  document.querySelectorAll('[data-s]').forEach(el=>{
-    const k=el.dataset.s;
-    el.setAttribute('aria-pressed',k===slot);
-    el.disabled=k!=='latest'&&!b.history.some(r=>r[k]);
-  });
-  $('cards').innerHTML=drawList(i=>{
-    const v=last.points[i],change=prev?v-prev.points[i]:0;
-    return '<article><div class="flex"><div>'+label(i)+'<small>'+[30,90,180][i]+' 天</small></div>'+spark(i)+'</div>'+
-      '<div class="value">'+fmt(v)+'</div><div class="sm">'+(prev?'較 '+short(prev.day)+' '+names[prev.slot]+' <b class="'+tone(change)+'">'+(change?fmt(change):'持平')+'</b>':'暫無前值')+'</div></article>';
-  });
-  $('period').textContent=short(data[0].day)+' – '+short(last.day)+' · '+data.length+' 筆 · '+(slot==='latest'?'每日最後一筆':({am:'上午 10:00',noon:'下午 13:00',close:'收盤'})[slot]);
-  $('legend').innerHTML=drawList(i=>'<button data-t="'+i+'" aria-pressed="'+active[i]+'">'+label(i)+'</button>');
-  cursor=data.length-1;
-  draw();
-  const f=b.forecast;
-  if(f.days[0].date<=now||expired){
-    $('prediction').textContent='等待最新預測。';
-    $('basis').textContent=$('note').textContent='';
-  }else{
-    $('basis').textContent='基準 '+f.stamp+' '+names[f.slot];
-    $('prediction').innerHTML=table(['天期','基準',...f.days.map(d=>short(d.date)+' 預測')],tenors.map((t,i)=>
-      '<tr><td>'+label(i)+'</td><td>'+fmt(f.base[i])+'</td>'+f.days.map(d=>{
-        const delta=d.points[i]-f.base[i],weak=Math.abs(delta)<=d.mae[i];
-        return '<td>'+fmt(d.points[i])+'<small class="'+(weak?'muted':tone(delta))+'">'+(weak?'方向不明顯':(delta>0?'↑ ':'↓ ')+fmt(delta))+'</small></td>';
-      }).join('')+'</tr>'));
-    $('note').textContent='預測固定與上列基準比較，不隨歷史時段切換。變動未超過回測平均誤差時標為方向不明顯。預測僅供參考。';
-  }
-  $('records').innerHTML=table(['日期','時段','牌告時間',...tenors],b.history.slice().reverse().flatMap(d=>slots.map(k=>
-    '<tr><td>'+short(d.date)+'</td><td>'+names[k]+'</td><td>'+(d[k]?.time||'—')+'</td>'+drawList(i=>'<td>'+(d[k]?fmt(d[k].points[i]):'—')+'</td>')+'</tr>')));
-}
-function draw(){
-  if(!data.length)return;
-  const svg=$('chart'),w=svg.clientWidth,h=svg.clientHeight;
-  if(w<120)return;
-  const left=68,right=w-19,bottom=h-27,top=12;
-  const vals=data.flatMap(o=>o.points.filter((_,j)=>active[j]));
-  let lo=Math.min(...vals),hi=Math.max(...vals);
-  const unit=10**Math.floor(Math.log10(Math.max(1,(hi-lo)/4)));
-  const step=[1,2,2.5,5,10].map(n=>n*unit).find(s=>s>=Math.max(1,(hi-lo)/4))||10*unit;
-  lo=Math.floor(lo/step)*step;hi=Math.max(lo+step,Math.ceil(hi/step)*step);
-  const y=v=>top+(bottom-top)*(hi-v)/(hi-lo),start=Date.parse(data[0].day),range=Date.parse(data.at(-1).day)-start;
-  chartX=data.map(o=>range?left+(right-left)*(Date.parse(o.day)-start)/range:(left+right)/2);
-  let s='';
-  for(let n=lo;n<=hi;n+=step){
-    s+='<path d="M'+left+' '+y(n)+' H'+right+'" stroke="'+(n?'#e2eaef':'#94aab6')+'"/><text x="'+(left-8)+'" y="'+(y(n)+4)+'" text-anchor="end">'+(n/1e6).toFixed(Math.max(3,Math.min(6,6-Math.floor(Math.log10(step)))))+'</text>';
-  }
-  // Dates are spaced by calendar days, which differ from trading-day indexes.
-  const ticks=[0],last=data.length-1,gap=w<560?54:68;
-  for(let i=1;i<last;i++){
-    if(chartX[i]-chartX[ticks.at(-1)]>=gap && chartX[last]-chartX[i]>=gap)ticks.push(i);
-  }
-  if(last>0&&chartX[last]-chartX[0]>=gap)ticks.push(last);
-  ticks.forEach(i=>{s+='<text text-anchor="middle" x="'+chartX[i]+'" y="'+(h-4)+'">'+short(data[i].day)+'</text>'});
-  s+='<line id="cursor" y1="'+top+'" y2="'+bottom+'" stroke="#94aab6" stroke-dasharray="3 3"/>';
-  tenors.forEach((t,i)=>{
-    if(!active[i])return;
-    const path=data.map((o,k)=>chartX[k]+','+y(o.points[i]));
-    s+='<polyline fill="none" stroke="'+colors[i]+'" stroke-width="2.6" stroke-linejoin="round" points="'+path.join(' ')+'"/>';
-    s+=data.map((o,k)=>'<circle fill="'+colors[i]+'" stroke="white" stroke-width="1.4" r="'+(w<560?3.1:4.2)+'" cx="'+chartX[k]+'" cy="'+y(o.points[i])+'"/>').join('');
-  });
-  svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.innerHTML=s;show(cursor);
-}
-function show(i){
-  const r=data[i],line=$('cursor');if(!r||!line)return;
-  cursor=i;line.setAttribute('x1',chartX[i]);line.setAttribute('x2',chartX[i]);
-  $('reading').innerHTML='<strong>'+short(r.day)+' '+names[r.slot]+' '+r.time+'</strong>'+drawList(j=>'<span><b style="color:'+colors[j]+'">'+tenors[j]+'</b>'+fmt(r.points[j])+'</span>');
-}
-function point(e){
-  if(!chartX.length)return;
-  const px=e.clientX-$('chart').getBoundingClientRect().left;
-  show(chartX.reduce((best,x,i)=>Math.abs(px-x)<Math.abs(px-chartX[best])?i:best,0));
-}
-$('chart').onpointerdown=$('chart').onpointermove=point;
-$('chart').onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(Math.min(data.length-1,Math.max(0,cursor+(e.key==='ArrowLeft'?-1:1))))}};
-$('legend').onclick=e=>{
-  const button=e.target.closest('button');if(!button)return;
-  const i=+button.dataset.t;
-  active[i]=!active[i];if(!active.some(Boolean))active.fill(true);
-  render();
-};
-document.querySelectorAll('[data-c]').forEach(el=>el.onclick=()=>{
-  code=el.dataset.c;history.replaceState(null,'','#'+code);active.fill(true);render();
-});
-document.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{slot=el.dataset.s;render()});
-async function refresh(){
-  if(fetching)return;
-  fetching=true;$('check').disabled=true;
-  try {
-    const res=await fetch('./points.json?v='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(18000)});
-    if(!res.ok)throw Error();
-    snapshot=checkSnapshot(await res.json());failed=false;
-  }catch{
-    failed=true;if(!snapshot){$('status').textContent='連線異常';$('stamp').textContent='尚未取得資料';warn('無法載入已發布的市場點數，請稍後按更新。')}
-  }finally{fetching=false;$('check').disabled=false}
-  render();
-}
-$('check').onclick=refresh;
-window.addEventListener('resize',draw);
-window.addEventListener('online',refresh);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-setInterval(()=>{if(!document.hidden)refresh()},180000);
-refresh();
-</script>
+<dialog id="sbDialog" aria-labelledby="sbTitle">
+ <div class="chartTop"><h2 id="sbTitle">記錄銀行報價</h2><button id="sbClose" aria-label="關閉詢價紀錄">×</button></div>
+ <p class="sbNote">CNY/TWD · SELL/BUY。請使用同一家銀行的報價，每個日期和時段保留一組。</p>
+ <form id="sbForm" autocomplete="off">
+  <div class="sbWhen">
+   <label>詢價日期<input type="date" id="sbDay" required></label>
+   <label>詢價時段<select id="sbSlot"><option value="am">上午 10:00</option><option value="noon">下午 13:00</option></select></label>
+  </div>
+  <div id="sbFields">
+   <label>1M<input id="sb1" type="text" placeholder="未詢價" maxlength="10"></label>
+   <label>3M<input id="sb3" type="text" placeholder="未詢價" maxlength="10"></label>
+   <label>6M<input id="sb6" type="text" placeholder="未詢價" maxlength="10"></label>
+  </div>
+  <p class="sbNote">填台幣價差，保留正負號，每 1 人民幣以台幣計。請勿填入整數點或即期匯率。</p>
+  <div id="sbEditHint"></div>
+  <div class="sbButtons"><button id="sbRemove" type="button" hidden>刪除此筆</button><button type="button" class="btn" id="sbCancel">取消</button><button id="sbSave" type="submit" class="btn btnPrimary">儲存報價</button></div>
+ </form>
+ <div id="sbAsk" hidden><p id="sbConfirmText"></p><div class="sbButtons"><button class="btn" id="sbBack">返回編輯</button><button class="btn btnPrimary" id="sbConfirm">確認</button></div></div>
+ <div id="sbError" role="alert"></div>
+ <div id="sbRecords"></div>
+</dialog>
 </body></html>

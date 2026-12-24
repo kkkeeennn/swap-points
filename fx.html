@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<script defer src="./online.js"></script>
+<title>即時匯率｜SWAP 點數</title>
+<link rel="stylesheet" href="./sell-buy.css">
+<link rel="stylesheet" href="./fx.css">
+<script defer src="./fx.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+ <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#106458"/><path d="M8 13h19l-5-5M28 23H9l5 5" fill="none" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>SWAP <span>點數</span></div>
+ <nav aria-label="看板"><a href="./index.html">人民幣 <small>CNY</small></a><a href="./usd.html">美元 <small>USD</small></a><a href="./fx.html" aria-current="page">即時匯率</a></nav>
+ <button class="refresh" id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>更新資料</button>
+</div></header>
+<main>
+ <div class="heading">
+  <div><h1>即時匯率 <small>銀行即期牌告 · 定時更新</small></h1>
+   <p id="stamp" role="status">正在查詢銀行牌告…</p></div>
+  <span class="timer" id="timer">每分鐘檢查雲端</span>
+ </div>
+ <p id="notice" role="status" hidden></p>
+ <section class="pairs" aria-label="即期匯率，選擇貨幣對查看走勢">
+  <button class="pair panel" data-pair="USD/TWD" aria-pressed="true" aria-controls="detail">USD/TWD</button>
+  <button class="pair panel" data-pair="CNY/TWD" aria-pressed="false" aria-controls="detail">CNY/TWD</button>
+  <button class="pair panel" data-pair="USD/CNY" aria-pressed="false" aria-controls="detail">USD/CNY</button>
+ </section>
+ <p class="caption guide">選擇上方貨幣對可查看當日走勢。買入、賣出以銀行為準，中價為兩者平均。</p>
+ <section id="detail" class="panel" aria-labelledby="chartName">
+  <div class="chartTop"><h2 id="chartName">當日中價走勢</h2><span id="chartCount"></span></div>
+  <div id="stats"></div>
+  <div id="fxPlot" tabindex="0" role="group" aria-label="用左右鍵逐筆查看中價">
+   <svg role="img" aria-labelledby="chartName chartCount stats"></svg>
+   <p id="empty">正在載入當日牌告…</p>
+   <div id="fxTip" aria-live="polite" hidden></div>
+  </div>
+  <p id="chartNote" class="caption"></p>
+  <details id="history" hidden><summary>查看當日牌告明細</summary>
+   <div class="scroller" tabindex="0"><table><thead><tr><th>時間</th><th>銀行買入</th><th>銀行賣出</th><th>中價</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </details>
+ </section>
+ <footer>資料來自 <a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noreferrer">臺灣銀行 ↗</a> 與 <a href="https://www.bankofchina.com/sourcedb/whpj/" target="_blank" rel="noreferrer">中國銀行 ↗</a>。兩行更新時間不同，牌告僅供參考，實際價格請向銀行確認。</footer>
+</main>
+</body>
+</html>

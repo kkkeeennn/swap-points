@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-Hant" data-currency="USD">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<script defer src="./online.js"></script>
+<title>美元兌台幣｜SWAP 點數</title>
+<link rel="stylesheet" href="./sell-buy.css">
+<link rel="stylesheet" href="./forecast.css">
+<script defer src="./sell-buy.js"></script>
+<script defer src="./forecast.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+ <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#106458"/><path d="M8 13h19l-5-5M28 23H9l5 5" fill="none" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>SWAP <span>點數</span></div>
+ <nav aria-label="看板"><a href="./index.html" id="CNY">人民幣 <small>CNY</small></a><a href="./usd.html" id="USD">美元 <small>USD</small></a><a href="./fx.html">即時匯率</a></nav>
+ <button class="refresh" id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>更新資料</button>
+</div></header>
+<main>
+ <div class="heading">
+  <div><h1>美元兌台幣 <small>SELL / BUY</small></h1>
+   <p id="stamp" role="status">正在讀取臺銀牌告…</p></div>
+  <button id="sbAdd" class="btn btnPrimary" disabled>＋ 記錄銀行報價</button>
+ </div>
+ <div id="pricing" aria-label="美元估值方式">
+ <a id="useBank" href="./usd.html">銀行預估</a><a id="useMarket" href="./usd.html?view=market">市場基準</a>
+ <span id="basisHint"></span></div>
+ <p id="notice" role="status" hidden></p>
+ <section aria-label="最新點數" id="summary">
+  <div class="session"><h2 id="sessionLabel">最新估值</h2>
+   <div class="toggles" aria-label="估值時段"><button id="am" aria-pressed="true">上午 10:00</button><button id="noon" aria-pressed="false">下午 13:00</button></div>
+  </div>
+  <div id="cards"><p>讀取 1M、3M、6M 估值…</p></div>
+  <p class="caption" id="direction">點數為遠期減即期，每 1 美元折合台幣。資料僅供參考。</p>
+ </section>
+ <section class="panel outlook" aria-labelledby="forecastTitle">
+  <div class="outlookHead">
+   <h2 id="forecastTitle"><span>AI 預測</span>未來兩個營業日的收盤點數</h2>
+   <p id="forecastStamp"></p>
+  </div>
+  <p id="forecastState" role="status">正在讀取臺銀公開行情…</p>
+  <div id="forecastBody" hidden>
+   <table class="outlookTable" aria-label="美元未來兩個營業日的預測與相對變化">
+    <thead id="forecastHead"></thead><tbody id="forecastRows"></tbody>
+   </table>
+   <p id="forecastNote"></p>
+   <details id="forecastReview">
+    <summary>查看回測表現與參考範圍</summary>
+    <p id="forecastScore"></p>
+    <div class="scroller" tabindex="0" role="region" aria-label="各天期回測表現">
+     <table class="outlookStats">
+      <thead><tr><th>天期</th><th>預測日期</th><th>參考範圍</th><th>AI 平均誤差</th><th>維持原值誤差</th><th>方向判對</th><th>回測筆數</th></tr></thead>
+      <tbody id="forecastErrors"></tbody>
+     </table>
+    </div>
+    <p>平均絕對誤差越小越好，綠色標出較小值。方向只統計實際有漲跌的日子。參考範圍採過去約八成的誤差幅度，未來仍可能超出。</p>
+    <p>回測逐日使用當時已公布的臺銀收盤資料。盤中預測尚未單獨回測。</p>
+   </details>
+  </div>
+ </section>
+ <section class="panel graph">
+  <div class="chartTop">
+   <h2 id="plotTitle">近 30 天點數走勢</h2>
+   <div class="toggles" id="terms" role="group" aria-label="選擇走勢圖天期">
+    <button aria-pressed="true">全部</button>
+    <button aria-pressed="false" class="tenor" data-tenor="1M">1M</button>
+    <button aria-pressed="false" class="tenor" data-tenor="3M">3M</button>
+    <button aria-pressed="false" class="tenor" data-tenor="6M">6M</button>
+   </div>
+  </div>
+  <div class="legend"><span id="amKey">上午 10:00</span><span id="noonKey">下午 13:00</span><span id="closeKey" hidden>收盤回算</span><label id="bankKey" hidden><input type="checkbox" id="showBank"> 顯示銀行詢價</label><small id="range"></small></div>
+  <div id="sbPlot" aria-label="用左右鍵逐筆查看點數" role="group"><svg role="img" aria-labelledby="plotTitle range trend"></svg><div id="sbTip" aria-live="polite" aria-atomic="true" hidden></div></div>
+  <p id="trend" class="caption"></p>
+  <p id="closeHint" class="caption" hidden>空心圓代表用臺銀收盤牌告回算的估值，僅作走勢參考，不列入早、午紀錄。</p>
+ </section>
+ <section id="sbBook" class="panel" aria-labelledby="sbBookTitle">
+  <div class="sbBookTop">
+   <h2 id="sbBookTitle">每日點數紀錄</h2>
+   <select id="sbMonth" aria-label="紀錄月份"></select>
+  </div>
+  <div class="sbBookScroll" tabindex="0" role="region" aria-label="每日兩次的點數，最新日期在前">
+   <table aria-label="美元 SELL/BUY 每日點數">
+    <thead><tr class="sbGroups"><th scope="col" rowspan="2">日期</th><th scope="colgroup" colspan="3">上午 10:00</th><th scope="colgroup" colspan="3">下午 13:00</th></tr>
+     <tr class="sbMaturities"><th class="sbMobile">時段</th><th scope="col">1M</th><th scope="col">3M</th><th scope="col">6M</th><th scope="col">1M</th><th scope="col">3M</th><th scope="col">6M</th></tr></thead>
+    <tbody id="sbCalendar"></tbody>
+   </table>
+  </div>
+  <p id="sbBookHint">「回算」依歷史牌告補算。「補抓」使用當時段稍後的牌告。缺值不以收盤價替代。缺少牌告時不補造紀錄。</p>
+  <details id="sbOld" hidden><summary>舊時段紀錄（14:00、18:00）</summary>
+   <div class="scroller"><table><thead><tr><th>日期與時段</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody id="sbOldRows"></tbody></table></div>
+  </details>
+ </section>
+ <section class="panel drawer">
+  <details id="context"><summary>匯率與利率參考</summary>
+   <div id="ratesBox">讀取中…</div>
+   <p id="rateHelp"></p>
+   <a href="./tools.html#history" data-tool="history">查看國際匯率與歷史行情 ↗</a>
+  </details>
+  <details id="more"><summary>更多工具</summary>
+   <p>這兩項工具獨立運作，不會改變上方估值。</p>
+   <a data-tool="modelA" href="./tools.html#modelA">模型 A · 人民幣收盤分析 <span>用利率及期貨交叉估算，再比對臺銀收盤。</span></a>
+   <a data-tool="quotes" href="./tools.html#quotes">TMU · 銀行詢價比價 <span>比較各家銀行的實際報價和台幣差額。</span></a>
+  </details>
+ </section>
+ <footer>雲端定時更新　·　個人詢價只存於此瀏覽器　·　估值僅供參考，實際成交請向銀行確認。</footer>
+</main>
+<dialog id="sbDialog" aria-labelledby="sbTitle">
+ <div class="chartTop"><h2 id="sbTitle">記錄銀行報價</h2><button id="sbClose" aria-label="關閉詢價紀錄">×</button></div>
+ <p class="sbNote">USD/TWD · SELL/BUY。請使用同一家銀行的報價，每個日期和時段保留一組。</p>
+ <form id="sbForm" autocomplete="off">
+  <div class="sbWhen">
+   <label>詢價日期<input type="date" id="sbDay" required></label>
+   <label>詢價時段<select id="sbSlot"><option value="am">上午 10:00</option><option value="noon">下午 13:00</option></select></label>
+  </div>
+  <div id="sbFields">
+   <label>1M<input id="sb1" type="text" placeholder="未詢價" maxlength="10"></label>
+   <label>3M<input id="sb3" type="text" placeholder="未詢價" maxlength="10"></label>
+   <label>6M<input id="sb6" type="text" placeholder="未詢價" maxlength="10"></label>
+  </div>
+  <p class="sbNote">填台幣價差，保留正負號，每 1 美元以台幣計。請勿填入整數點或即期匯率。</p>
+  <div id="sbEditHint"></div>
+  <div class="sbButtons"><button id="sbRemove" type="button" hidden>刪除此筆</button><button type="button" class="btn" id="sbCancel">取消</button><button id="sbSave" type="submit" class="btn btnPrimary">儲存報價</button></div>
+ </form>
+ <div id="sbAsk" hidden><p id="sbConfirmText"></p><div class="sbButtons"><button class="btn" id="sbBack">返回編輯</button><button class="btn btnPrimary" id="sbConfirm">確認</button></div></div>
+ <div id="sbError" role="alert"></div>
+ <div id="sbRecords"></div>
+</dialog>
+</body></html>
