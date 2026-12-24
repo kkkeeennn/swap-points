@@ -43,7 +43,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,31px);letter-spacing:-.8px;line-hei
 article{padding:18px 21px}
 .t{font-weight:700;letter-spacing:.3px;white-space:nowrap}
 .t i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--c)}
-.t small{font-size:12px;font-weight:400;margin-left:10px;color:var(--faint)}
+article .t+small{font-size:12px;font-weight:400;margin-left:10px;color:var(--faint)}
 .value{font-size:clamp(25px,3.3vw,37px);line-height:1.5;letter-spacing:-1px;font-weight:650;white-space:nowrap}
 .spark{width:28%;height:26px}
 .sm{font-size:13px;color:var(--text)}
@@ -83,7 +83,7 @@ footer .links{display:flex;gap:18px;margin-top:7px;flex-wrap:wrap}
 .pair button{padding:7px 14px}
 .cards{gap:6px}
 article{padding:12px 8px}
-.t small,.spark{display:none}
+article .t+small,.spark{display:none}
 .value{font-size:clamp(15px,3.5vw,26px);letter-spacing:-.6px;margin:6px 0}
 article .sm{font-size:12px}
 article .sm b{display:block}
@@ -256,8 +256,13 @@ function draw(){
   for(let n=lo;n<=hi;n+=step){
     s+='<path d="M'+left+' '+y(n)+' H'+right+'" stroke="'+(n?'#e2eaef':'#94aab6')+'"/><text x="'+(left-8)+'" y="'+(y(n)+4)+'" text-anchor="end">'+(n/1e6).toFixed(Math.max(3,Math.min(6,6-Math.floor(Math.log10(step)))))+'</text>';
   }
-  const ticks=Array.from({length:Math.min(data.length,Math.max(2,Math.floor((right-left)/74)+1))},(_,i)=>i);
-  ticks.forEach(j=>{const i=Math.round(j*(data.length-1)/Math.max(1,ticks.length-1));s+='<text text-anchor="middle" x="'+chartX[i]+'" y="'+(h-4)+'">'+short(data[i].day)+'</text>'});
+  // Dates are spaced by calendar days, which differ from trading-day indexes.
+  const ticks=[0],last=data.length-1,gap=w<560?54:68;
+  for(let i=1;i<last;i++){
+    if(chartX[i]-chartX[ticks.at(-1)]>=gap && chartX[last]-chartX[i]>=gap)ticks.push(i);
+  }
+  if(last>0&&chartX[last]-chartX[0]>=gap)ticks.push(last);
+  ticks.forEach(i=>{s+='<text text-anchor="middle" x="'+chartX[i]+'" y="'+(h-4)+'">'+short(data[i].day)+'</text>'});
   s+='<line id="cursor" y1="'+top+'" y2="'+bottom+'" stroke="#94aab6" stroke-dasharray="3 3"/>';
   tenors.forEach((t,i)=>{
     if(!active[i])return;
