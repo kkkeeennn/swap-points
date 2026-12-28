@@ -407,6 +407,7 @@ async function readContext(){
 el('context').ontoggle=readContext;
 el('refresh').onclick=()=>{refresh(true);readContext()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+window.addEventListener('swap-clock',()=>refresh());
 window.addEventListener('online',()=>refresh(true));
 setInterval(()=>{if(!document.hidden){refresh();readContext()}},60000);
 refresh();

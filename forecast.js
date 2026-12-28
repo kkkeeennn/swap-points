@@ -113,6 +113,7 @@ async function update(manual = false) {
 }
 el('refresh').addEventListener('click',() => update(true));
 document.addEventListener('visibilitychange',() => {if (!document.hidden) update()});
+window.addEventListener('swap-clock',() => update());
 window.addEventListener('online',() => update(true));
 update();
 })();
