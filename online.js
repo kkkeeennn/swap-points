@@ -3,15 +3,9 @@ const SwapSite = (() => {
   'use strict';
   const currency=document.documentElement.dataset.currency;
   if(currency==='CNY' && location.hash.toUpperCase()==='#USD')location.replace('./usd.html');
-  const indication=currency==='USD' && new URLSearchParams(location.search).get('view')!=='market';
-  const label=indication?'銀行預估':'市場基準';
-  const mode=document.getElementById('pricing');
-  if(mode){
-    mode.querySelector(indication?'#useBank':'#useMarket').setAttribute('aria-current','page');
-    document.getElementById('basisHint').textContent=indication?
-      '銀行預估依市場基準加上固定調整。走勢和每日表用相同條件回算，非歷史成交報價。':
-      '市場基準採臺銀公開牌告，與輸入的銀行報價分開。';
-  }
+  // Old ?view=market bookmarks now open the same single USD indication.
+  const indication=currency==='USD';
+  const label=indication?'銀行預估':'牌告推估';
   let cached=null, when=0, waiting=null;
   const now=()=>new Date(Date.now()+8*3600000).toISOString();
   const validDate=t=>typeof t==='string'&&/^\d{4}-\d\d-\d\d$/.test(t)&&Number.isFinite(Date.parse(t))&&new Date(t).toISOString().slice(0,10)===t;
@@ -105,6 +99,7 @@ const SwapSite = (() => {
   // Mirror select_fixings: last publication up to the cut, otherwise earliest late one.
   function best(a,b,slot){
     if(!a||!b)return a||b;
+    if(a.stamp===b.stamp && !a.calc && b.calc && a.values.every((v,i)=>v===b.values[i]))return b;
     const x=a.stamp.slice(11),y=b.stamp.slice(11),target=cutoff[slot];
     return (x<=target ? y<=target&&y>x : y<x)?b:a;
   }
@@ -128,7 +123,10 @@ const SwapSite = (() => {
         if(date<x.trend.start||date>x.trend.end)continue;
         const d=days.get(date);
         if(!d?.am&&!d?.noon&&closes.has(date))rows.push(closes.get(date));
-        for(const slot of Object.keys(cutoff))if(d?.[slot])rows.push({date,slot,...d[slot]});
+        for(const slot of Object.keys(cutoff))if(d?.[slot]){
+          const {stamp,values}=d[slot];
+          rows.push({date,slot,stamp,values});
+        }
       }
       const first=calendar[0],slot=first.noon?'noon':'am';
       const forecasts=[x.forecast,y.forecast].filter(f=>f.status==='ok'&&f.today===first.date);

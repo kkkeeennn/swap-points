@@ -6,12 +6,12 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://br-falling-wave-brpox5uv-swapclock.compute.c-6.ap-southeast-1.aws.neon.tech; base-uri 'none'; form-action 'none'">
-<script defer src="./online.js"></script>
+<script defer src="./online.js?v=brief1"></script>
 <title>美元兌台幣｜SWAP 點數</title>
-<link rel="stylesheet" href="./sell-buy.css">
-<link rel="stylesheet" href="./forecast.css">
-<script defer src="./sell-buy.js"></script>
-<script defer src="./forecast.js"></script>
+<link rel="stylesheet" href="./sell-buy.css?v=brief1">
+<link rel="stylesheet" href="./forecast.css?v=brief1">
+<script defer src="./sell-buy.js?v=brief1"></script>
+<script defer src="./forecast.js?v=brief1"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -23,19 +23,52 @@
  <div class="heading">
   <div><h1>美元兌台幣 <small>SELL / BUY</small></h1>
    <p id="stamp" role="status">正在讀取臺銀牌告…</p></div>
-  <button id="sbAdd" class="btn btnPrimary" disabled>＋ 記錄銀行報價</button>
+  <button id="sbAdd" class="btn" disabled>＋ 記錄銀行報價</button>
  </div>
- <div id="pricing" aria-label="美元估值方式">
- <a id="useBank" href="./usd.html">銀行預估</a><a id="useMarket" href="./usd.html?view=market">市場基準</a>
- <span id="basisHint"></span></div>
  <p id="notice" role="status" hidden></p>
- <section aria-label="最新點數" id="summary">
-  <div class="session"><h2 id="sessionLabel">最新估值</h2>
-   <div class="toggles" aria-label="估值時段"><button id="am" aria-pressed="true">上午 10:00</button><button id="noon" aria-pressed="false">下午 13:00</button></div>
+ <section id="summary" class="panel" aria-labelledby="sessionLabel">
+  <div class="session">
+   <div><h2 id="sessionLabel">銀行預估</h2><div id="fixing"></div></div>
+   <div class="toggles" role="group" aria-label="估值時段">
+    <button id="am" aria-pressed="true">上午 10:00</button>
+    <button id="noon" aria-pressed="false">下午 13:00</button>
+   </div>
   </div>
-  <div id="cards"><p>讀取 1M、3M、6M 估值…</p></div>
-  <p class="caption" id="direction">點數為遠期減即期，每 1 美元折合台幣。資料僅供參考。</p>
+  <div id="brief"><p>讀取估值中…</p></div>
+  <div id="explain" hidden>
+   <div class="chartTop"><h3 id="mathTitle"></h3><button id="collapse">收起 ×</button></div>
+   <div id="steps"></div>
+   <details id="raw">
+    <summary>查看點數公式與原始牌告</summary>
+    <div id="sourceMath"></div>
+    <details id="observations"><summary>查看前 20 筆收盤調整值</summary>
+     <div class="scroller" tabindex="0" role="region" aria-label="收盤調整值">
+      <table><thead><tr><th>收盤日期</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody id="samples"></tbody></table>
+     </div>
+    </details>
+   </details>
+   <button id="goTrend">查看這個天期的近 30 天走勢 →</button>
+  </div>
+  <p id="direction" class="caption">點選任一天期查看試算。</p>
  </section>
+<details class="fold" id="trendFold"><summary>近 30 天走勢</summary>
+ <section class="panel graph">
+  <div class="chartTop">
+   <h2 id="plotTitle">近 30 天點數走勢</h2>
+   <div class="toggles" id="terms" role="group" aria-label="選擇走勢圖天期">
+    <button aria-pressed="true">全部</button>
+    <button aria-pressed="false" class="tenor" data-tenor="1M">1M</button>
+    <button aria-pressed="false" class="tenor" data-tenor="3M">3M</button>
+    <button aria-pressed="false" class="tenor" data-tenor="6M">6M</button>
+   </div>
+  </div>
+  <div class="legend"><span id="amKey">上午 10:00</span><span id="noonKey">下午 13:00</span><span id="closeKey" hidden>收盤回算</span><label id="bankKey" hidden><input type="checkbox" id="showBank"> 顯示銀行詢價</label><small id="range"></small></div>
+  <div id="sbPlot" aria-label="用左右鍵逐筆查看點數" role="group"><svg role="img" aria-labelledby="plotTitle range trend"></svg><div id="sbTip" aria-live="polite" aria-atomic="true" hidden></div></div>
+  <p id="trend" class="caption"></p>
+  <p id="closeHint" class="caption" hidden>空心圓代表用臺銀收盤牌告回算的估值，僅作走勢參考，不列入早、午紀錄。</p>
+ </section>
+</details>
+<details class="fold" id="aiFold"><summary>AI 預測與回測</summary>
  <section class="panel outlook" aria-labelledby="forecastTitle">
   <div class="outlookHead">
    <h2 id="forecastTitle"><span>AI 預測</span>未來兩個營業日的收盤點數</h2>
@@ -61,21 +94,8 @@
    </details>
   </div>
  </section>
- <section class="panel graph">
-  <div class="chartTop">
-   <h2 id="plotTitle">近 30 天點數走勢</h2>
-   <div class="toggles" id="terms" role="group" aria-label="選擇走勢圖天期">
-    <button aria-pressed="true">全部</button>
-    <button aria-pressed="false" class="tenor" data-tenor="1M">1M</button>
-    <button aria-pressed="false" class="tenor" data-tenor="3M">3M</button>
-    <button aria-pressed="false" class="tenor" data-tenor="6M">6M</button>
-   </div>
-  </div>
-  <div class="legend"><span id="amKey">上午 10:00</span><span id="noonKey">下午 13:00</span><span id="closeKey" hidden>收盤回算</span><label id="bankKey" hidden><input type="checkbox" id="showBank"> 顯示銀行詢價</label><small id="range"></small></div>
-  <div id="sbPlot" aria-label="用左右鍵逐筆查看點數" role="group"><svg role="img" aria-labelledby="plotTitle range trend"></svg><div id="sbTip" aria-live="polite" aria-atomic="true" hidden></div></div>
-  <p id="trend" class="caption"></p>
-  <p id="closeHint" class="caption" hidden>空心圓代表用臺銀收盤牌告回算的估值，僅作走勢參考，不列入早、午紀錄。</p>
- </section>
+</details>
+<details class="fold" id="historyFold"><summary>每日點數紀錄</summary>
  <section id="sbBook" class="panel" aria-labelledby="sbBookTitle">
   <div class="sbBookTop">
    <h2 id="sbBookTitle">每日點數紀錄</h2>
@@ -93,6 +113,7 @@
    <div class="scroller"><table><thead><tr><th>日期與時段</th><th>1M</th><th>3M</th><th>6M</th></tr></thead><tbody id="sbOldRows"></tbody></table></div>
   </details>
  </section>
+</details>
  <section class="panel drawer">
   <details id="context"><summary>匯率與利率參考</summary>
    <div id="ratesBox">讀取中…</div>
@@ -120,7 +141,7 @@
    <label>3M<input id="sb3" type="text" placeholder="未詢價" maxlength="10"></label>
    <label>6M<input id="sb6" type="text" placeholder="未詢價" maxlength="10"></label>
   </div>
-  <p class="sbNote">填台幣價差，保留正負號，每 1 美元以台幣計。請勿填入整數點或即期匯率。</p>
+  <p class="sbNote">填遠期減即期的點數，保留正負號，每 1 美元以台幣計。請勿填入整數點或即期匯率。</p>
   <div id="sbEditHint"></div>
   <div class="sbButtons"><button id="sbRemove" type="button" hidden>刪除此筆</button><button type="button" class="btn" id="sbCancel">取消</button><button id="sbSave" type="submit" class="btn btnPrimary">儲存報價</button></div>
  </form>

@@ -1,3 +1,129 @@
+/* One fixing supplies every number. Rates are in 1/100,000 and points in 1/1,000,000. */
+const SwapBrief = (() => {
+  'use strict';
+  const el=id=>document.getElementById(id);
+  const terms=['1M','3M','6M'], days=[30,90,180], factors=[12,4,2];
+  const sign=n=>n>0?'+':n<0?'−':'';
+  const price=n=>(n/1e6).toFixed(6);
+  const pts=n=>sign(n)+price(Math.abs(n));
+  const num=n=>n<0?'('+pts(n)+')':price(n);
+  const pct=(v,digits=2)=>sign(v)+Math.abs(v*100).toFixed(digits)+'%';
+  const midpoint=pair=>(pair[0]+pair[1])*5;
+  // Match Python round() at exactly half a millionth.
+  function adjustment(spot,days,bp){
+    const dividend=spot*days*bp, divisor=3600000;
+    const q=Math.floor(dividend/divisor),r=dividend%divisor;
+    return q+Number(2*r>divisor || (2*r===divisor && q%2===1));
+  }
+  function calculate(mark,usd){
+    const c=mark?.calc;
+    if(!c||c.bp!==(usd?43:0)||!Array.isArray(c.rates)||c.rates.length!==4||
+      !c.rates.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isSafeInteger)&&p[0]>0&&p[1]>=p[0]&&p[1]<1e8)||
+      !Array.isArray(c.samples)||c.samples.length!==20||!c.samples.every((r,i)=>
+        Array.isArray(r)&&r.length===4&&typeof r[0]==='string'&&/^\d{4}-\d\d-\d\d$/.test(r[0])&&
+        r[0]<mark.stamp.slice(0,10)&&(!i||r[0]>c.samples[i-1][0])&&
+        r.slice(1).every(n=>Number.isSafeInteger(n)&&Math.abs(n)<1e8)))return null;
+    const spot=midpoint(c.rates[0]);
+    const rows=terms.map((term,i)=>{
+      const sorted=c.samples.map(r=>r[i+1]).sort((a,b)=>a-b);
+      const spread=Math.trunc((sorted[9]+sorted[10])/2);
+      const mid=midpoint(c.rates[i+1])-spot;
+      const shift=adjustment(spot,days[i],c.bp);
+      const point=mid+spread+shift;
+      return {term,mid,spread,shift,point,forward:spot+point,annual:-point*factors[i]/spot,
+        middle:sorted.slice(9,11)};
+    });
+    return rows.every((row,i)=>row.point===mark.values[i])?{spot,rows}:null;
+  }
+
+  let active=null,lastKey='';
+  function render(current,previous,compared,usd,selectTerm){
+    const host=el('brief'),detail=el('explain');
+    const key=JSON.stringify([current.stamp,current.values,current.calc,current.bank,previous,compared]);
+    if(lastKey===key)return;
+    if(host.dataset.stamp!==current.stamp)active=null;
+    host.dataset.stamp=current.stamp;
+    const calc=calculate(current,usd);
+    const fx=usd?'美元':'人民幣';
+    const late=current.stamp.slice(11)>(current.slot==='am'?'10:00':'13:00');
+    el('fixing').textContent='臺銀 '+current.stamp+(late?' 補抓':' 牌告');
+    const hint=el('direction');
+    hint.textContent=calc?'點選任一天期，查看匯率與利差怎麼算。金額以每 1 '+fx+'兌台幣表示。':
+      '缺少同一筆牌告的完整計算資料，暫時只列點數。請稍後更新。';
+    const focus=document.activeElement?.closest?.('#brief [data-index]')?.dataset.index;
+    host.innerHTML=`<div class="spotLine">即期中價 <strong>${calc?(calc.spot/1e6).toFixed(5):'—'}</strong>
+      <small>台幣／${fx}</small></div>
+      <div class="quoteGrid quoteHead"><span>天期</span><span>SWAP 點數</span><span>預估遠期</span><span>年化利差</span><span>${compared}</span><span></span></div>`+
+      terms.map((term,i)=>{
+        const point=current.values[i],row=calc?.rows[i];
+        const diff=previous?point-previous[i]:null;
+        const arrow=diff==null?'—':diff>0?'↑':diff<0?'↓':'持平';
+        return `<button class="quoteGrid quoteRow" data-index="${i}" data-tenor="${term}" aria-controls="explain" aria-expanded="false">
+         <span class="tenor">${term}</span>
+         <strong><span class="sr">點數 </span>${pts(point)}</strong>
+         <span><span class="sr">預估遠期 </span>${row?price(row.forward):'—'}</span>
+         <b><span class="sr">年化利差 </span>${row?pct(row.annual):'—'}</b>
+         <span class="motion"><span class="sr">${compared} </span>${arrow}${diff?' '+price(Math.abs(diff)):''}</span>
+         <span class="chev" aria-hidden="true"></span></button>`;
+      }).join('');
+    if(focus!=null)host.querySelectorAll('button')[Number(focus)]?.focus({preventScroll:true});
+    const buttons=[...host.querySelectorAll('button')];
+    function reveal(index){
+      active=index;
+      buttons.forEach((b,i)=>b.setAttribute('aria-expanded',String(i===index)));
+      detail.hidden=index===null;
+      el('raw').open=false;
+      el('observations').open=false;
+      if(detail.hidden)return;
+      const i=index,v=current.values[i],q=current.bank[i],term=terms[i];
+      el('mathTitle').textContent=term+' 換算方式';
+      el('raw').hidden=!calc;
+      el('goTrend').hidden=!calc;
+      const quote=q==null?'':`<p>個人詢價 ${pts(q)}，${SwapSite.label}減詢價為 ${pts(v-q)}。這筆詢價只供比對。</p>`;
+      if(!calc){
+        el('steps').innerHTML='<p>點數 ＝ 遠期 − 即期。年化利差 ＝ −點數 ÷ 即期 × '+factors[i]+'。'+hint.textContent+'</p>'+quote;
+        return;
+      }
+      const {spot,rows}=calc, r=rows[i], c=current.calc;
+      const cost=v===0?'買回匯率與期初相同。':`每 1 萬${fx}到期買回，較期初${v>0?'多付':'少付'}台幣 ${(Math.abs(v)/100).toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2})} 元。`;
+      el('steps').innerHTML=`<p>期初賣出${fx}，到期買回。${cost}</p>
+       <dl><dt>預估遠期</dt><dd>即期中價 ＋ 點數<br><b>${price(spot)} ＋ ${num(v)} ＝ ${price(r.forward)}</b></dd>
+       <dt>年化利差</dt><dd>（即期 − 遠期）÷ 即期 × ${factors[i]}<br><b>（${price(spot)} − ${price(r.forward)}）÷ ${price(spot)} × ${factors[i]} ≈ ${pct(r.annual,4)}</b></dd></dl>
+       <p>依月數簡單年化，1M 乘 12、3M 乘 4、6M 乘 2。負值表示買回多付台幣，正值表示少付。未計利息及手續費。</p>${quote}`;
+      const pair=c.rates[i+1],near=c.rates[0];
+      const tableRow=(label,p)=>`<tr><th scope="row">${label}</th><td>${(p[0]/1e5).toFixed(5)}</td><td>${(p[1]/1e5).toFixed(5)}</td><td>${price(midpoint(p))}</td></tr>`;
+      el('sourceMath').innerHTML=`<p>臺灣銀行　${current.stamp}　台幣／${fx}</p>
+       <div class="scroller"><table><thead><tr><th>牌告</th><th>本行買入</th><th>本行賣出</th><th>兩者平均</th></tr></thead>
+       <tbody>${tableRow('即期',near)}${tableRow(days[i]+' 天',pair)}</tbody></table></div>
+       <dl><dt>中價點數</dt><dd>遠期中價 − 即期中價<br><b>${price(spot+r.mid)} − ${price(spot)} ＝ ${pts(r.mid)}</b></dd>
+       <dt>歷史調整</dt><dd>每筆收盤先算「遠期賣出價 − 即期賣出價 − 中價點數」。將同天期前 20 筆結果排序，取中間兩筆的平均。<br>
+       <b>（${num(r.middle[0])} ＋ ${num(r.middle[1])}）÷ 2 ≈ ${pts(r.spread)}</b></dd>
+       ${usd?`<dt>美元調整</dt><dd>依早期三天上午詢價差異設定固定年化 43 個基點，並非每天重估。<br>
+       <b>${price(spot)} × 0.43% × ${days[i]} ÷ 360 ≈ ${pts(r.shift)}</b></dd>`:''}
+       <dt>${SwapSite.label}</dt><dd>中價點數 ＋ 歷史調整${usd?' ＋ 美元調整':''}<br>
+       <b>${num(r.mid)} ＋ ${num(r.spread)}${usd?' ＋ '+num(r.shift):''} ＝ ${pts(v)}</b></dd></dl>
+       <p>以 ${days[i]} 天牌告近似 ${term}。估值採公開行情，成交條件請向銀行確認。</p>`;
+      el('samples').innerHTML=c.samples.map(s=>'<tr><th scope="row">'+s[0]+'</th>'+s.slice(1).map((x,j)=>'<td'+(i===j?' class="picked"':'')+'>'+pts(x)+'</td>').join('')+'</tr>').join('');
+      el('goTrend').onclick=()=>{
+        el('trendFold').open=true;
+        selectTerm(i);
+        el('trendFold').scrollIntoView({block:'start'});
+        el('terms').querySelectorAll('button')[i+1].focus({preventScroll:true});
+      };
+    }
+    buttons.forEach((b,i)=>b.onclick=()=>reveal(i===active?null:i));
+    el('collapse').onclick=()=>{buttons[active]?.focus();reveal(null)};
+    reveal(active);
+    lastKey=key;
+  }
+  function empty(){
+    lastKey='';active=null;
+    el('explain').hidden=true;el('fixing').textContent='';
+    el('brief').textContent='取得此時段的完整牌告後，將顯示三個天期。';
+  }
+  return {calculate,render,empty};
+})();
+
 (() => {
 'use strict';
 const el=id=>document.getElementById(id), fmtDate=d=>d?d.slice(5).replace('-','/'):'—';
@@ -97,6 +223,7 @@ function render(s){
   el('sbAdd').disabled=s.method!=='public-mid-median';
   el('refresh').disabled=!!s.refreshing;
   el('stamp').textContent=s.today+'　·　'+(s.refreshing?'更新中…':s.checked?'雲端檢查 '+s.checked.slice(5):'等待更新');
+  delete el('stamp').dataset.warn;
   renderBook(s);
   if(s.problem)warn.push(s.problem);
   if(s.weekend)warn.push('週末休市，顯示最近一筆紀錄。');
@@ -106,7 +233,7 @@ function render(s){
   }
   if(!current){
     el('sessionLabel').textContent=sessionName(slot)+'尚無估值';
-    el('cards').innerHTML='<p>取得此時段的完整牌告後，將顯示三個天期。</p>';
+    SwapBrief.empty();
     el('direction').textContent='每日 10:00、13:00 更新。';
     message(warn.join(' '));plot();return;
   }
@@ -115,38 +242,17 @@ function render(s){
   const prev=earlier||same;
   const prior=prev?.values;
   const compared=earlier?'較上午':same?'較 '+fmtDate(same.date)+sessionName(slot):'初次記錄';
-  const r=data.history.find(v=>v.date===current.date);
-  const late=current.stamp.slice(11)>timed(slot);
-  const verified=r?.stamp===current.stamp&&r.terms.every((t,i)=>t.estimate===current.values[i]);
-  el('sessionLabel').textContent=(current.date===s.today?'今日':fmtDate(current.date))+sessionName(slot)+
-    (verified?SwapSite.label:'原始紀錄');
-  el('cards').innerHTML=labels.map((term,i)=>{
-    const v=current.values[i],diff=prior?v-prior[i]:null,q=current.bank[i];
-    const side=diff==null?'':diff>0?'↑ 上升':diff<0?'↓ 下降':'持平';
-    const quote=q==null?'':`<span class="actual">銀行 ${fmt(q)}　差額 ${fmt(v-q)}<br>${q===v?'銀行報價相同':q<v?'銀行報價較低':'銀行報價較高'}</span>`;
-    const d=diff==null?'':diff===0?'持平':fmt(diff);
-    return `<button class="card" data-index="${i}" aria-pressed="${i===selected}" aria-label="查看 ${term} 走勢，${SwapSite.label} ${fmt(v)}">
-      <span class="term tenor" data-tenor="${term}">${term} <small>${[30,90,180][i]} 天</small></span>
-      <strong>${fmt(v)}</strong><span class="change ${color(diff)}">${side&&diff?side.slice(0,1)+' ':''}${d}</span>
-      <span class="base">${compared}</span>${quote}</button>`;
-  }).join('');
-  el('direction').textContent='臺銀 '+fmtDate(current.date)+' '+current.stamp.slice(11)+(late?' 補抓':' 牌告')+'　·　'+(verified?SwapSite.label:'原始紀錄')+'　·　台幣／'+name+'（遠期 − 即期）'+
-    (current.bank.some(v=>v!=null)?'　·　差額 ＝ '+(verified?SwapSite.label:'紀錄')+' − 銀行報價':'');
+  el('sessionLabel').textContent=(current.date===s.today?'今日':fmtDate(current.date))+sessionName(slot)+' '+SwapSite.label;
+  SwapBrief.render(current,prior,compared,usd,selectTerm);
   message(warn.join(' '));plot();
 }
 const tabs=[...el('terms').querySelectorAll('button')];
 el('showBank').onchange=()=>plot();
 function selectTerm(i){
   selected=i;
-  el('cards').querySelectorAll('button').forEach((c,j)=>c.setAttribute('aria-pressed',String(i===j)));
   plot();
 }
 tabs.forEach(b=>b.onclick=()=>selectTerm(b.dataset.tenor?labels.indexOf(b.dataset.tenor):null));
-el('cards').onclick=e=>{
-  const b=e.target.closest('button');
-  if(b)selectTerm(+b.dataset.index===selected?null:+b.dataset.index);
-};
-
 let hit=[];
 const visibleTerms=()=>selected===null?labels.map((_,i)=>i):[selected];
 function marker(x,y,r,kind){
@@ -280,7 +386,7 @@ async function refresh(manual=false){
     if(s.refreshing)retry=setTimeout(()=>refresh(),4000);
   }catch{
     if(token!==seq)return;
-    message('無法連到每日估值服務。請稍後再按更新資料。'+(data?.latest?'目前顯示上次取得的數值。':''));
+    message('無法連到每日估值服務。請稍後再按更新資料。'+(snapshot?'目前顯示上次取得的數值。':''));
     el('refresh').disabled=false;el('stamp').textContent='未連線';el('stamp').dataset.warn='true';
   }finally{loading=false}
 }
@@ -360,7 +466,7 @@ el('sbConfirm').onclick=async()=>{
   try{
     const s=await request('/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending)});
     render(s);dialog.close();
-    el('stamp').textContent=(pending.action==='delete'?'已刪除報價':'已儲存 '+pending.date+' '+sessionName(pending.slot)+'報價')+'，基準不變';
+    el('stamp').textContent=(pending.action==='delete'?'已刪除報價':'已儲存 '+pending.date+' '+sessionName(pending.slot)+'報價')+'，估值不變';
     pending=null;
   }catch(e){el('sbError').textContent=e.message||'儲存失敗，請確認瀏覽器允許儲存。'}
   finally{saving=false;el('sbConfirm').disabled=el('sbBack').disabled=false}

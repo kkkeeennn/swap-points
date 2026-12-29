@@ -75,9 +75,9 @@ function render(s) {
   const scores = s.days.flatMap(d => d.terms);
   const quiet = scores.every(t => Math.abs(t.change) <= t.mae);
   const note = quiet ? '本次變動均未超過回測平均誤差，方向尚不明顯。' : '灰色箭頭表示變動未超過回測平均誤差，方向較不明顯。';
-  el('forecastNote').textContent = '箭頭均與 '+title+SwapSite.label+'比較。'+note+'實際報價請向銀行確認。'+(SwapSite.indication?'回測採市場基準，未驗證個別銀行報價誤差。':'');
+  el('forecastNote').textContent = '箭頭均與 '+title+SwapSite.label+'比較。'+note+'實際報價請向銀行確認。'+(SwapSite.indication?'回測以公開行情驗證變動幅度，未驗證個別銀行報價誤差。':'');
   const wins = scores.filter(t => t.mae < t.flatMae).length;
-  el('forecastScore').textContent = '共 '+s.count+' 個營業日的收盤資料。市場基準回測中，6 組預測有 '+wins+' 組的平均誤差小於直接沿用當日點數。';
+  el('forecastScore').textContent = '共 '+s.count+' 個營業日的收盤資料。最近的回測中，6 組預測有 '+wins+' 組的平均誤差小於直接沿用當日點數。';
   el('forecastErrors').innerHTML = terms.map((term,i) => s.days.map(d => {
     const t = d.terms[i];
     return `<tr><th scope="row" data-tenor="${term}"><span class="tenor">${term}</span></th>
