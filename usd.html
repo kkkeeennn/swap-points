@@ -6,12 +6,12 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://br-falling-wave-brpox5uv-swapclock.compute.c-6.ap-southeast-1.aws.neon.tech; base-uri 'none'; form-action 'none'">
-<script defer src="./online.js?v=brief1"></script>
+<script defer src="./online.js?v=trend2"></script>
 <title>美元兌台幣｜SWAP 點數</title>
-<link rel="stylesheet" href="./sell-buy.css?v=brief1">
-<link rel="stylesheet" href="./forecast.css?v=brief1">
-<script defer src="./sell-buy.js?v=brief1"></script>
-<script defer src="./forecast.js?v=brief1"></script>
+<link rel="stylesheet" href="./sell-buy.css?v=trend2">
+<link rel="stylesheet" href="./forecast.css?v=trend2">
+<script defer src="./sell-buy.js?v=trend2"></script>
+<script defer src="./forecast.js?v=trend2"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -28,7 +28,7 @@
  <p id="notice" role="status" hidden></p>
  <section id="summary" class="panel" aria-labelledby="sessionLabel">
   <div class="session">
-   <div><h2 id="sessionLabel">銀行預估</h2><div id="fixing"></div></div>
+   <div><h2 id="sessionLabel">SWAP 預估</h2><div id="fixing"></div></div>
    <div class="toggles" role="group" aria-label="估值時段">
     <button id="am" aria-pressed="true">上午 10:00</button>
     <button id="noon" aria-pressed="false">下午 13:00</button>
@@ -51,7 +51,7 @@
   </div>
   <p id="direction" class="caption">點選任一天期查看試算。</p>
  </section>
-<details class="fold" id="trendFold"><summary>近 30 天走勢</summary>
+<details class="fold" id="trendFold"><summary>近 30 天走勢與兩日預測</summary>
  <section class="panel graph">
   <div class="chartTop">
    <h2 id="plotTitle">近 30 天點數走勢</h2>
@@ -62,10 +62,10 @@
     <button aria-pressed="false" class="tenor" data-tenor="6M">6M</button>
    </div>
   </div>
-  <div class="legend"><span id="amKey">上午 10:00</span><span id="noonKey">下午 13:00</span><span id="closeKey" hidden>收盤回算</span><label id="bankKey" hidden><input type="checkbox" id="showBank"> 顯示銀行詢價</label><small id="range"></small></div>
+  <div class="legend"><span id="amKey">上午 10:00</span><span id="noonKey">下午 13:00</span><span id="closeKey" hidden>收盤回算</span><span id="futureKey" hidden>兩日預測</span><label id="bankKey" hidden><input type="checkbox" id="showBank"> 顯示銀行詢價</label><small id="range"></small></div>
   <div id="sbPlot" aria-label="用左右鍵逐筆查看點數" role="group"><svg role="img" aria-labelledby="plotTitle range trend"></svg><div id="sbTip" aria-live="polite" aria-atomic="true" hidden></div></div>
   <p id="trend" class="caption"></p>
-  <p id="closeHint" class="caption" hidden>空心圓代表用臺銀收盤牌告回算的估值，僅作走勢參考，不列入早、午紀錄。</p>
+  <p id="projectionDates" hidden class="caption"></p><p id="closeHint" class="caption" hidden>空心圓代表用臺銀收盤牌告回算的估值，僅作走勢參考，不列入早、午紀錄。</p>
  </section>
 </details>
 <details class="fold" id="aiFold"><summary>AI 預測與回測</summary>
@@ -76,7 +76,7 @@
   </div>
   <p id="forecastState" role="status">正在讀取臺銀公開行情…</p>
   <div id="forecastBody" hidden>
-   <table class="outlookTable" aria-label="美元未來兩個營業日的預測與相對變化">
+   <section id="timing" aria-label="SELL/BUY 時機比較"></section><table class="outlookTable" aria-label="美元未來兩個營業日的預測與相對變化">
     <thead id="forecastHead"></thead><tbody id="forecastRows"></tbody>
    </table>
    <p id="forecastNote"></p>
@@ -130,7 +130,7 @@
 </main>
 <dialog id="sbDialog" aria-labelledby="sbTitle">
  <div class="chartTop"><h2 id="sbTitle">記錄銀行報價</h2><button id="sbClose" aria-label="關閉詢價紀錄">×</button></div>
- <p class="sbNote">USD/TWD · SELL/BUY。請使用同一家銀行的報價，每個日期和時段保留一組。</p>
+ <p class="sbNote">USD/TWD · SELL/BUY。僅存此瀏覽器供比對，不影響估值或預測。請使用同一家銀行的報價，每個日期和時段保留一組。</p>
  <form id="sbForm" autocomplete="off">
   <div class="sbWhen">
    <label>詢價日期<input type="date" id="sbDay" required></label>

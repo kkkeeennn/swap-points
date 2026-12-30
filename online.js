@@ -5,7 +5,7 @@ const SwapSite = (() => {
   if(currency==='CNY' && location.hash.toUpperCase()==='#USD')location.replace('./usd.html');
   // Old ?view=market bookmarks now open the same single USD indication.
   const indication=currency==='USD';
-  const label=indication?'銀行預估':'牌告推估';
+  const label='SWAP 預估';
   let cached=null, when=0, waiting=null;
   const now=()=>new Date(Date.now()+8*3600000).toISOString();
   const validDate=t=>typeof t==='string'&&/^\d{4}-\d\d-\d\d$/.test(t)&&Number.isFinite(Date.parse(t))&&new Date(t).toISOString().slice(0,10)===t;
@@ -152,6 +152,49 @@ const SwapSite = (() => {
     try{return await waiting}finally{waiting=null}
   }
   const getView=x=>x.boards[indication?'indication':currency];
+  // Keep a single basis and the actual two trading dates from the published model.
+  function outlook(view,today){
+    const f=view.forecast;
+    if(f.status!=='ok')return f;
+    if(f.days?.length!==2||!validStamp(f.stamp)||!triple(f.base)||f.currency!==currency||
+       f.scale!==1e6||!validDate(f.today)||marketDate(f.stamp)>f.today||f.today>today||
+       !f.days.every((d,j)=>validDate(d.date)&&d.date>(j?f.days[0].date:today)&&
+         d.terms?.length===3&&d.terms.every((t,i)=>Number.isSafeInteger(t.value)&&
+         t.value===f.base[i]+t.change&&Number.isSafeInteger(t.mae)&&t.mae>=0&&
+         Number.isSafeInteger(t.flatMae)&&t.flatMae>=0&&Number.isSafeInteger(t.scores)&&t.scores>0)))
+      return {...f,status:'stale'};
+    return f;
+  }
+  function projection(f,rows){
+    const last=rows.at(-1);
+    if(f.status!=='ok'||!last||f.stamp<last.stamp)return null;
+    const same=f.stamp===last.stamp;
+    if(same?!f.base.every((v,i)=>v===last.values[i]):f.slot!=='close')return null;
+    return {anchor:same?null:{date:marketDate(f.stamp),stamp:f.stamp,slot:'close',values:f.base,bank:[]},
+      days:f.days.map(d=>({date:d.date,slot:'forecast',values:d.terms.map(t=>t.value),bank:[]}))};
+  }
+  function fxHistory(daily,today){
+    // Use only official closes, never mix BOC intraday ticks with a BOT cross series.
+    const start=new Date(Date.parse(today)-29*86400000).toISOString().slice(0,10);
+    const days=new Map(), result={'USD/TWD':[],'CNY/TWD':[],'USD/CNY':[]};
+    for(const r of daily||[]){
+      if(!r?.close||!validStamp(r.time))continue;
+      const ds=marketDate(r.time);
+      if(ds>=start&&ds<=today&&(!days.has(ds)||r.time>days.get(ds).time))days.set(ds,r);
+    }
+    for(const ds of [...days.keys()].sort()){
+      const {time,rates}=days.get(ds), mid={};
+      for(const code of ['USD','CNY']){
+        const side=rates?.[code]?.[0];
+        if(!Array.isArray(side)||side.length!==2||!side.every(v=>Number.isSafeInteger(v)&&v>0)||side[1]<side[0])continue;
+        const [bid,ask]=side;
+        mid[code]=(bid+ask)/200000;
+        result[code+'/TWD'].push({time,bid:bid/1e5,ask:ask/1e5,mid:mid[code]});
+      }
+      if(mid.USD&&mid.CNY)result['USD/CNY'].push({time,usd:mid.USD,cny:mid.CNY,mid:Math.round(mid.USD/mid.CNY*1e7)/1e7});
+    }
+    return result;
+  }
   function desk(x){
     const view=getView(x),iso=now(),today=marketDate(iso),clock=iso.slice(11,16);
     const calendar=view.calendar.slice();
@@ -171,7 +214,8 @@ const SwapSite = (() => {
     }))});
     const first=calendar[0];
     return {...part('am'),noon:part('noon'),currency,calendar,clock,weekend:first.weekend,holiday:first.holiday,
-      trend:view.trend,archive:view.archive,auto:first.noon?'noon':'am',checked:x.checked,
+      trend:view.trend,projection:projection(outlook(view,today),view.trend.rows),
+      archive:view.archive,auto:first.noon?'noon':'am',checked:x.checked,
       refreshing:false,taibor:x.taibor,problem:warnings.join(' '),method:'public-mid-median'};
   }
   function respond(obj){return {ok:true,json:async()=>structuredClone(obj)}}
@@ -186,10 +230,9 @@ const SwapSite = (() => {
     const route=path.replace(/\/refresh$/,'');
     if(route==='/api/sell-buy'||route==='/api/sell-buy/usd')return respond(desk(x));
     if(route==='/api/forecast/usd'||route==='/api/forecast/cny'){
-      const f=getView(x).forecast;
-      return respond(f.status==='ok'&&f.days[0].date<=today?{...f,status:'stale'}:f);
+      return respond(outlook(getView(x),today));
     }
-    if(route==='/api/fx')return respond(x.fx);
+    if(route==='/api/fx')return respond({...x.fx,history:fxHistory(x.quotes?.daily,today)});
     if(route==='/api/model-a')return respond(x.model);
     if(route==='/api/usdcny')return respond(x.usdcny);
     if(route==='/api/benchmarks')return respond(x.benchmarks);

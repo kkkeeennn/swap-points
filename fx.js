@@ -8,7 +8,9 @@ const stamp=t=>Date.parse(t.replace(' ','T')+'+08:00');
 const date=t=>t.slice(5,10).replace('-','/');
 const price=n=>n.toFixed(7).replace(/0{1,2}$/,'');
 const mid=q=>q.mid;
-const series=()=>snapshot?.pairs[pair]||[];
+let monthly=false;
+const series=()=>snapshot?.[monthly?'history':'pairs']?.[pair]||[];
+const periods=[...(el('fxRange')?.querySelectorAll('button')||[])];
 let snapshot=null, pair='USD/TWD', failed=false, busy=false, next=0, offset=0;
 let points=[], current=0;
 
@@ -40,13 +42,20 @@ function renderCards(){
 function draw(){
   const rows=series(), n=rows.length, first=rows[0], last=rows.at(-1);
   const values=rows.map(mid), high=Math.max(...values), low=Math.min(...values);
-  el('chartName').textContent=pair+' 中價走勢';
-  el('chartCount').textContent=n?date(last.time)+' · '+n+' 筆':'';
-  el('stats').innerHTML=n?`<span>首筆<b>${price(first.mid)}</b></span><span>最高<b>${price(high)}</b></span><span>最低<b>${price(low)}</b></span>`:'';
+  const cross=monthly&&pair==='USD/CNY';
+  el('chartName').textContent=pair+(cross?' 交叉中價':monthly?' 收盤中價':' 當日中價');
+  el('chartCount').textContent=n?(monthly?date(first.time)+' – '+date(last.time)+' · '+n+' 個收盤日':date(last.time)+' · '+n+' 筆'):'';
+  const change=n>1?Math.round((last.mid-first.mid)*1e7)/1e7:0;
+  el('stats').innerHTML=n?`<span>首筆<b>${price(first.mid)}</b></span><span>最高<b>${price(high)}</b></span><span>最低<b>${price(low)}</b></span>`+
+    (monthly?`<span>最近收盤<b>${price(last.mid)}</b></span><span>期間變動<b>${n===1?'—':(change>0?'+':'')+price(change)}</b></span>`:''):'';
   el('chartNote').textContent=n?(pair==='USD/CNY'?'境內人民幣（CNY）。只統計雲端排程取得的牌告。':'僅統計臺銀當日已取得的即期牌告。')+'時間均為台北時間。':'';
   el('history').hidden=!n;
+  if(monthly)el('chartNote').textContent=(cross?'臺銀美元兌台幣中價 ÷ 人民幣兌台幣中價。與上方中國銀行的當日直接牌告來源不同。':'臺灣銀行即期買賣中價。')+'近 30 個日曆日只列已取得的營業日收盤，未收盤、休市或缺資料的日期不補值。';
+  el('history').querySelector('summary').textContent=monthly?'查看收盤明細':'查看當日牌告明細';
+  const headers=[monthly?'日期與時間':'時間',cross?'USD/TWD':'銀行買入',cross?'CNY/TWD':'銀行賣出',cross?'交叉中價':'中價'];
+  el('history').querySelectorAll('th').forEach((cell,i)=>cell.textContent=headers[i]);
   el('rows').innerHTML=rows.slice().reverse().map(q=>
-    `<tr><td>${q.time.slice(11)}</td><td>${price(q.bid)}</td><td>${price(q.ask)}</td><td>${price(q.mid)}</td></tr>`).join('');
+    `<tr><td>${monthly?date(q.time)+' ':''}${q.time.slice(11)}</td><td>${price(cross?q.usd:q.bid)}</td><td>${price(cross?q.cny:q.ask)}</td><td>${price(q.mid)}</td></tr>`).join('');
   drawLine();
 }
 
@@ -59,6 +68,7 @@ function drawLine(){
   svg.style.display=n>=2?'block':'none';
   if(n<2){
     el('empty').textContent=n?'目前僅一筆牌告，取得下一筆後會自動繪出走勢。':snapshot||failed?'尚無可用的牌告。':'正在載入當日牌告…';
+    if(monthly)el('empty').textContent=n?'近 30 天只有一筆收盤資料。':'近 30 天暫無已確認的收盤牌告。';
     svg.replaceChildren();
     return;
   }
@@ -80,8 +90,9 @@ function drawLine(){
   }
   const ticks=Math.min(n,Math.max(2,Math.floor((w-left-right)/80)+1));
   for(let j=0;j<ticks;j++){
-    const t=first+(last-first)*j/(ticks-1);
-    const label=new Date(t+8*3600000).toISOString().slice(11,last-first<300000?19:16);
+    const t=monthly?times[Math.round(j*(n-1)/(ticks-1))]:first+(last-first)*j/(ticks-1);
+    const iso=new Date(t+8*3600000).toISOString();
+    const label=monthly?date(iso):iso.slice(11,last-first<300000?19:16);
     html+=`<text x="${x(t)}" y="${h-9}" text-anchor="middle">${label}</text>`;
   }
   points=rows.map((q,i)=>({q,x:x(times[i]),y:y(q.mid)}));
@@ -99,7 +110,7 @@ function showPoint(i){
   const p=points[i];
   if(!p)return;
   current=i;
-  tip.textContent=p.q.time.slice(11)+'\n中價 '+price(p.q.mid);
+  tip.textContent=(monthly?date(p.q.time)+' ':'')+p.q.time.slice(11)+'\n中價 '+price(p.q.mid);
   tip.hidden=false;
   const pos=p.x+tip.offsetWidth+12>plot.clientWidth?p.x-tip.offsetWidth-8:p.x+8;
   tip.style.left=Math.max(0,pos)+'px';
@@ -121,6 +132,12 @@ plot.onkeydown=e=>{
   }
 };
 let fxFrame;
+periods.forEach((button,i)=>button.onclick=()=>{
+  monthly=i===1;
+  periods.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  el('history').querySelector('.scroller').scrollTop=0;
+  draw();
+});
 new ResizeObserver(()=>{cancelAnimationFrame(fxFrame);fxFrame=requestAnimationFrame(drawLine)}).observe(plot);
 for(const card of cards)card.onclick=()=>{
   pair=card.dataset.pair;
@@ -147,12 +164,18 @@ async function refresh(manual=false){
   }catch{failed=true}
   busy=false;
   el('refresh').disabled=false;
-  const alert=failed?'無法連線至雲端行情服務。':snapshot.failed.length?snapshot.failed.join('、')+' 更新失敗。':'';
+  const localTime=new Date(Date.now()+8*3600000).toISOString();
+  const delayed=snapshot?.history&&Date.now()-stamp(snapshot.checked)>45*60000;
+  const alert=failed?'無法連線至雲端行情服務。':snapshot.failed.length?snapshot.failed.join('、')+' 更新失敗。':delayed?'雲端資料已超過 45 分鐘，可能為非更新時段或排程延遲。':'';
   el('notice').hidden=!alert;
   el('notice').textContent=alert+'請留意各筆掛牌時間，系統會自動重試。';
   el('timer').classList.toggle('warn',!!alert);
-  el('stamp').textContent=snapshot?'雲端上次檢查 '+snapshot.checked+'　台北時間':'尚未取得銀行牌告';
+  el('stamp').textContent=snapshot?'雲端上次抓取 '+snapshot.checked+'　台北時間':'尚未取得銀行牌告';
   el('timer').textContent='每分鐘檢查雲端';
+  if(periods.length){
+    el('timer').textContent=failed?'網頁檢查失敗 · 每分鐘重試':'網頁檢查 '+localTime.slice(11,19)+' · 每分鐘';
+    el('refresh').title='重新讀取雲端最新資料';
+  }
   renderCards();
   draw();
 }

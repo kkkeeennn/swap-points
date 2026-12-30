@@ -263,7 +263,11 @@ function marker(x,y,r,kind){
   return `<circle cx="${x}" cy="${y}" r="${r}" ${paint}/>`;
 }
 function plot(){
-  const n=series.length, width=graph.clientWidth;
+  const forecast=snapshot?.projection;
+  // A published close can replace the intraday forecast basis without replacing the noon fixing.
+  const past=forecast?.anchor?[...series,forecast.anchor]:series;
+  const future=forecast?.days||[], rows=[...past,...future];
+  const n=past.length, width=graph.clientWidth;
   svg.style.display=n?'':'none';
   const height=svg.clientHeight;
   const active=visibleTerms();
@@ -272,18 +276,25 @@ function plot(){
   el('plotTitle').textContent=selected===null?'近 30 天點數走勢':labels[selected]+' 近 30 天走勢';
   if(!snapshot||width<100){svg.replaceChildren();hit=[];return}
   const range=snapshot.trend;
-  const days=new Set(series.map(v=>v.date));
+  const days=new Set(past.map(v=>v.date));
   el('range').textContent=fmtDate(range.start)+' – '+fmtDate(range.end)+' · '+days.size+' 天有資料';
-  for(const slot of [...slots,'close'])el(slot+'Key').hidden=!series.some(v=>v.slot===slot);
+  for(const slot of [...slots,'close'])el(slot+'Key').hidden=!past.some(v=>v.slot===slot);
+  if(el('futureKey')){
+    el('futureKey').hidden=!future.length;
+    const note=el('projectionDates');
+    note.hidden=false;
+    note.textContent=future.length?
+      '虛線為 '+future.map(d=>fmtDate(d.date)).join('、')+' 的收盤預測，從 '+fmtDate(past.at(-1).date)+' '+sessionName(past.at(-1).slot)+' 起算。':'目前沒有可銜接的兩日預測，僅顯示歷史資料。';
+  }
   el('closeHint').hidden=el('closeKey').hidden;
   el('bankKey').hidden=!series.some(x=>active.some(i=>x.bank[i]!=null));
   if(!n){
     svg.replaceChildren();hit=[];el('trend').textContent='近 30 天尚無可用的盤中或收盤資料。';return;
   }
   markIndex=n-1;
-  const start=series[0],end=series.at(-1);
+  const start=past[0],end=past.at(-1);
   const compare=el('showBank').checked;
-  const vals=series.flatMap(row=>active.flatMap(i=>[row.values[i],compare?row.bank[i]:null])).filter(Number.isFinite);
+  const vals=rows.flatMap(row=>active.flatMap(i=>[row.values[i],compare?row.bank[i]:null])).filter(Number.isFinite);
   const low=Math.min(...vals), high=Math.max(...vals), raw=Math.max(10,(high-low)/5);
   const magnitude=10**Math.floor(Math.log10(raw));
   const step=Math.ceil(raw/magnitude)*magnitude;
@@ -291,30 +302,47 @@ function plot(){
   if(hi===lo){hi+=step;lo-=step}
   const left=width<450?60:76,right=22,bottom=height-34;
   const totalDays=dayAge(range.end,range.start)+1;
-  const dx=(width-left-right)/totalDays;
+  // Give the next two business days distinct labels even on a narrow phone.
+  const space=width-left-right;
+  const outlookWidth=future.length?Math.min(130,Math.max(86,space*.18)):0;
+  const dx=(space-outlookWidth)/totalDays;
   const dayX=d=>left+(d+.5)*dx;
   // Keep weekends on the time axis and split paired marks within their date.
-  const x=i=>dayX(dayAge(series[i].date,range.start))+
-    (series[i+1]?.date===series[i].date ? -0.25 : series[i-1]?.date===series[i].date ? 0.25 : 0)*dx;
+  const boundary=width-right-outlookWidth;
+  const x=i=>{
+    if(i>=n)return boundary+outlookWidth*(i-n+.56)/2;
+    const d=past[i].date;
+    const group=past.filter(r=>r.date===d);
+    const pos=(group.indexOf(past[i])+.5)/group.length-.5;
+    return dayX(dayAge(d,range.start))+pos*dx;
+  };
   const y=v=>14+(hi-v)*(bottom-14)/(hi-lo);
   const decimals=step%10000===0?2:step%1000===0?3:step%100===0?4:step%10===0?5:6;
   svg.setAttribute('viewBox','0 0 '+width+' '+height);
-  let m='';
+  let m=future.length?`<rect x="${boundary}" y="4" width="${outlookWidth+5}" height="${bottom-4}" rx="4" fill="#edf5f7"/><path d="M${boundary} 4 V${bottom}" stroke="#9eb4bd" stroke-dasharray="2 3"/>`:'';
   for(let k=lo;k<=hi;k+=step){
     m+=`<path d="M${left-4} ${y(k)} H${width-right+5}" stroke="${k===0?'#97b2b7':'#e0e8eb'}"/><text x="${left-10}" y="${y(k)+4}" text-anchor="end">${(k/1e6).toFixed(decimals)}</text>`;
   }
-  const count=Math.min(totalDays,Math.max(2,1+Math.floor((width-left-right)/65)));
+  const until=future.length?Math.max(0,totalDays-1-Math.ceil(22/dx)):totalDays-1;
+  const count=Math.min(until+1,Math.max(1,1+Math.floor(until*dx/62)));
   for(let j=0;j<count;j++){
-    const offset=count===1?0:Math.round(j*(totalDays-1)/(count-1));
+    const offset=count===1?0:Math.round(j*until/(count-1));
     const d=new Date(Date.parse(range.start)+offset*86400000).toISOString().slice(0,10);
     m+=`<text x="${dayX(offset)}" y="${height-10}" text-anchor="middle">${fmtDate(d)}</text>`;
   }
-  hit=series.map((item,i)=>({item,x:x(i),ys:item.values.map(y)}));
+  future.forEach((r,j)=>{m+=`<text class="futureDate" x="${x(n+j)}" y="${height-10}" text-anchor="middle">${fmtDate(r.date)}</text>`});
+  hit=rows.map((item,i)=>({item,x:x(i),ys:item.values.map(y)}));
+  const history=hit.slice(0,n);
   const radius=dx<10?2.1:dx<18?3:4;
   for(const i of active){
-    const points=hit.map(p=>p.x+','+p.ys[i]).join(' ');
+    const points=history.map(p=>p.x+','+p.ys[i]).join(' ');
     m+=`<g data-tenor="${labels[i]}"><polyline points="${points}" stroke="var(--series)" stroke-width="${dx<10?1.6:2.3}" stroke-linejoin="round" fill="none"/>`;
-    for(const p of hit){
+    if(future.length){
+      const tail=hit.slice(n-1).map(p=>p.x+','+p.ys[i]).join(' ');
+      m+=`<polyline class="prediction" points="${tail}" stroke="var(--series)" stroke-dasharray="5 4" stroke-width="2" fill="none"/>`;
+      for(const p of hit.slice(n))m+=`<circle cx="${p.x}" cy="${p.ys[i]}" r="3.5" fill="white" stroke="var(--series)" stroke-width="2"/>`;
+    }
+    for(const p of history){
       m+=marker(p.x,p.ys[i],radius,p.item.slot);
       if(compare&&p.item.bank[i]!=null)m+=marker(p.x,y(p.item.bank[i]),radius+1.8,'bank');
     }
@@ -336,7 +364,7 @@ function showPoint(i){
   tip.innerHTML='<strong></strong>'+active.map(j=>
     `<div><span class="tenor" data-tenor="${labels[j]}">${labels[j]}</span><b>${fmt(item.values[j])}</b></div>`+
     (!el('showBank').checked||item.bank[j]==null?'':`<small>銀行詢價 ${fmt(item.bank[j])}</small>`)).join('');
-  tip.querySelector('strong').textContent=fmtDate(item.date)+' '+sessionName(item.slot)+time;
+  tip.querySelector('strong').textContent=fmtDate(item.date)+' '+(item.slot==='forecast'?'預測收盤':sessionName(item.slot)+time);
   tip.hidden=false;
   tip.style.left=Math.max(0,Math.min(graph.clientWidth-tip.offsetWidth,x+tip.offsetWidth+12>graph.clientWidth?x-tip.offsetWidth-8:x+8))+'px';
   const cursor=el('sbCursor');

@@ -18,6 +18,13 @@
 .pair .source{margin-top:12px;font-size:12px}
 .pair .warn{color:#9a5509;font-weight:600}
 .guide{margin:10px 0 18px}
+#detail .chartTop{flex-wrap:wrap;gap:6px}
+#fxRange{margin-left:auto}
+#chartCount{font-variant-numeric:tabular-nums}
+.fxHelp{margin:14px 0;font-size:13px;line-height:1.7;color:var(--muted)}
+.fxHelp summary{color:var(--green);width:fit-content}
+.fxHelp p{margin:6px 0}
+@media(max-width:550px){#fxRange button{padding:5px 8px}#detail .chartTop h2{font-size:15px}}
 #detail{padding:18px var(--in) 4px}
 #detail .chartTop{flex-wrap:wrap}
 #stats{justify-content:flex-start;gap:4px 24px;margin:10px 0}

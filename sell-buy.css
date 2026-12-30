@@ -335,3 +335,14 @@ h1{font-size:26px}
  .quoteRow .motion{font-size:11px}
  #explain th,#explain td{padding:6px 4px;font-size:11px}
 }
+.legend #futureKey:before{background:none;width:20px;height:0;border-top:2px dashed #436171;border-radius:0;vertical-align:middle}
+#sbPlot .futureDate{fill:#21585d;font-weight:650}
+#projectionDates{color:#275a66;line-height:1.6}
+#timing{border-top:1px solid #dfe9e9;padding:12px 0 15px}
+#timing h3{font-size:15px;margin:0 0 5px}
+#timing .timingGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:9px 0}
+#timing .timingGrid>div{background:#f3f7f8;border-radius:9px;padding:12px}
+#timing .timingGrid strong{font-size:14px;line-height:1.6;display:block}
+#timing .tenor{margin-right:10px}
+#timing .timingGrid p{margin:4px 0 0}
+@media(max-width:740px){#timing .timingGrid{grid-template-columns:1fr;gap:5px}#timing .timingGrid>div{padding:8px 12px}}

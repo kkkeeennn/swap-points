@@ -1,3 +1,49 @@
+/* Interpret the published point forecasts locally. Never read RFQs or rank raw spot levels. */
+const SwapTiming=(()=>{
+  const date=d=>d.slice(5,10).replace('-','/');
+  const terms=['1M','3M','6M'];
+  const size=n=>(Math.abs(n)/1e6).toFixed(6);
+  function compare(f,index,today,hm){
+    // Once the fixing is from an older session or the market has closed,
+    // do not present it as a price still obtainable today.
+    const current=f.stamp.slice(0,10)===today&&f.today===today&&
+      (f.slot==='am'&&hm>='10:00'&&hm<'13:00'||f.slot==='noon'&&hm>='13:00'&&hm<'16:00');
+    const options=f.days.map(d=>({day:date(d.date),...d.terms[index]}));
+    if(current)options.push({day:'今天',value:f.base[index],mae:0});
+    options.sort((a,b)=>a.value-b.value);
+    const [best,runner]=options;
+    const text=current?'今天與兩個預測日':'兩個預測日';
+    const gap=runner.value-best.value;
+    if(!gap)return {current,title:'最低點數相同',note:best.day+'、'+runner.day+' 並列，無法區分優劣。'};
+    const margin=options.slice(1).every(r=>r.value-best.value>r.mae+best.mae);
+    const weak=options.some(t=>t.scores!=null&&t.mae>=t.flatMae);
+    const msg=best.day+(best.day==='今天'?'估值':'預測')+'最低，比'+runner.day+'低 '+size(gap)+'。';
+    if(!margin)return {current,title:'差異不明顯',note:msg+'差距未超過回測誤差門檻。'};
+    if(weak)return {current,title:best.day+'點數較低',note:msg+'部分回測未優於沿用原值，宜先詢價確認。'};
+    return {current,title:best.day+'可優先詢價',note:msg+text+'相比，差距超過誤差門檻。'};
+  }
+  function render(host,f){
+    host.replaceChildren();
+    if(f.status!=='ok'||f.missingClose||f.downloadIssue){
+      host.textContent='資料尚未齊全，暫停時機比較。';
+      return;
+    }
+    const local=new Date(Date.now()+8*3600000).toISOString();
+    const rows=terms.map((term,i)=>compare(f,i,local.slice(0,10),local.slice(11,16)));
+    const scope=rows[0].current?'以今日'+(f.slot==='am'?'上午':'下午')+'最新定時估值與未來兩日收盤預測比較。':
+      '目前沒有適用的今日盤中估值，只比較未來兩個營業日。';
+    host.innerHTML=`<h3>AI 時機比較 · SELL / BUY</h3>
+      <p>${scope}先賣外幣、到期買回，其他條件相同時，點數越低越有利。</p>
+      <div class="timingGrid">${rows.map((r,i)=>`<div data-tenor="${terms[i]}"><strong><span class="tenor">${terms[i]}</span>${r.title}</strong><p>${r.note}</p></div>`).join('')}</div>
+      <p>以回測平均絕對誤差作比較門檻，兩筆預測相互比較時加總各自誤差。僅比較點數，未計等待成本、交割日變動或銀行實際價差。</p>`;
+  }
+  function period(){
+    const t=new Date(Date.now()+8*3600000).toISOString(),hm=t.slice(11,16);
+    return [t.slice(0,10),hm<'10:00'?0:hm<'13:00'?1:hm<'16:00'?2:3];
+  }
+  return {render,compare,period};
+})();
+
 (() => {
 'use strict';
 const el = id => document.getElementById(id);
@@ -60,8 +106,10 @@ function render(s) {
   if (s.refreshing) messages.push('正在同步歷史資料，已取得 '+s.count+' 天。');
   else if (s.downloadIssue) messages.push('部分歷史行情未取得，使用已驗證的紀錄。');
   status(messages.join(' '), s.missingClose || s.downloadIssue);
-  const key = JSON.stringify([s.stamp,s.slot,s.base,s.days,s.count]);
+  const timing=el('timing');
+  const key = JSON.stringify([s.stamp,s.slot,s.base,s.days,s.count,s.missingClose,s.downloadIssue,timing?SwapTiming.period():null]);
   if (previous === key) return;
+  if(timing)SwapTiming.render(timing,s);
   const baseDay = dateLabel(s.stamp);
   const title = baseDay+' '+label[s.slot];
   el('forecastHead').innerHTML = `<tr><th scope="col">天期</th><th scope="col">${title}</th>`+

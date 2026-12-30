@@ -6,11 +6,11 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<script defer src="./online.js"></script>
+<script defer src="./online.js?v=trend2"></script>
 <title>即時匯率｜SWAP 點數</title>
-<link rel="stylesheet" href="./sell-buy.css">
-<link rel="stylesheet" href="./fx.css">
-<script defer src="./fx.js"></script>
+<link rel="stylesheet" href="./sell-buy.css?v=trend2">
+<link rel="stylesheet" href="./fx.css?v=trend2">
+<script defer src="./fx.js?v=trend2"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -30,10 +30,12 @@
   <button class="pair panel" data-pair="CNY/TWD" aria-pressed="false" aria-controls="detail">CNY/TWD</button>
   <button class="pair panel" data-pair="USD/CNY" aria-pressed="false" aria-controls="detail">USD/CNY</button>
  </section>
- <p class="caption guide">選擇上方貨幣對可查看當日走勢。買入、賣出以銀行為準，中價為兩者平均。</p>
+ <p class="caption guide">選擇貨幣對，可切換當日與近 30 天走勢。買入、賣出以銀行為準，中價為兩者平均。</p>
  <section id="detail" class="panel" aria-labelledby="chartName">
-  <div class="chartTop"><h2 id="chartName">當日中價走勢</h2><span id="chartCount"></span></div>
-  <div id="stats"></div>
+  <div class="chartTop"><h2 id="chartName">當日中價走勢</h2><div class="toggles" id="fxRange" role="group" aria-label="匯率走勢期間">
+       <button aria-pressed="true">當日</button><button aria-pressed="false">近 30 天</button>
+     </div></div>
+  <span id="chartCount"></span><div id="stats"></div>
   <div id="fxPlot" tabindex="0" role="group" aria-label="用左右鍵逐筆查看中價">
    <svg role="img" aria-labelledby="chartName chartCount stats"></svg>
    <p id="empty">正在載入當日牌告…</p>
@@ -44,7 +46,10 @@
    <div class="scroller" tabindex="0"><table><thead><tr><th>時間</th><th>銀行買入</th><th>銀行賣出</th><th>中價</th></tr></thead><tbody id="rows"></tbody></table></div>
   </details>
  </section>
- <footer>資料來自 <a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noreferrer">臺灣銀行 ↗</a> 與 <a href="https://www.bankofchina.com/sourcedb/whpj/" target="_blank" rel="noreferrer">中國銀行 ↗</a>。兩行更新時間不同，牌告僅供參考，實際價格請向銀行確認。</footer>
+ <details class="fxHelp"><summary>匯率多久更新一次？</summary>
+      <p>前景分頁每分鐘檢查雲端。「更新資料」會重新讀取雲端最新檔。雲端於週一至週五分時抓取，白天多數時段約每 20 分鐘排一次，執行和發布可能延後。</p>
+      <p>卡片時間與圖上各點是銀行掛牌時間。臺銀盤中可一次抓回多筆，中國銀行採每次抓到的最新一筆。橫軸刻度只用來標示時間，點選資料點可看實際掛牌時間。SWAP 點數另於銀行營業日 10:00、13:00 取價。</p>
+     </details><footer>資料來自 <a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noreferrer">臺灣銀行 ↗</a> 與 <a href="https://www.bankofchina.com/sourcedb/whpj/" target="_blank" rel="noreferrer">中國銀行 ↗</a>。兩行更新時間不同，牌告僅供參考，實際價格請向銀行確認。</footer>
 </main>
 </body>
 </html>
