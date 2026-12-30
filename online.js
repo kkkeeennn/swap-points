@@ -22,26 +22,47 @@ const SwapSite = (() => {
   const storageKey='swap-points:v2:personal:'+currency;
   const correct=a=>Array.isArray(a)&&a.length===3&&a.some(x=>x!==null)&&
     a.every(v=>v===null||(Number.isSafeInteger(v)&&Math.abs(v)<(currency==='USD'?1e7:1e6)));
+  const bankId=bank=>bank.normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+  function checkedQuote({bank,values}){
+    if(typeof bank!=='string'||!bankId(bank)||bank.length>40||/[\x00-\x1F\x7F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/.test(bank))
+      throw Error('請填寫銀行名稱或代號，最多 40 個字。');
+    if(!correct(values))throw Error('每家銀行至少要有一個有效天期，請確認報價格式與單位。');
+    return {bank:bank.trim(),values};
+  }
+  function unique(rows){
+    const ids=new Set();
+    for(const r of rows){
+      const key=r.date+'|'+r.slot+'|'+bankId(r.bank);
+      if(ids.has(key))throw Error('同一時段的銀行名稱重複，請合併為一列。');
+      ids.add(key);
+    }
+    return rows;
+  }
   function records(){
     const stored=JSON.parse(localStorage.getItem(storageKey)||'[]');
-    if(!Array.isArray(stored)||!stored.every(r=>validDate(r.date)&&validSlot(r.slot)&&correct(r.values)))throw Error('儲存格式異常，請檢查瀏覽器資料。');
-    return stored;
+    // V2 had no bank. Keep the original bytes until an explicit, successful save.
+    // The new envelope also prevents a stale V2 tab from overwriting multiple banks.
+    const legacy=Array.isArray(stored);
+    const rows=legacy?stored:stored?.version===3?stored.rows:null;
+    if(!Array.isArray(rows))throw Error('儲存格式異常，請檢查瀏覽器資料。');
+    return unique(rows.map(r=>{
+      if(!validDate(r.date)||!validSlot(r.slot))throw Error('詢價日期或時段異常。');
+      const quote=checkedQuote({bank:legacy&&r.bank==null?'未命名銀行':r.bank,values:r.values});
+      return {date:r.date,slot:r.slot,...quote};
+    }));
   }
   function save(request, snapshot){
-    const {action,date,slot,previous}=request;
+    const {action,date,slot,previous,quotes}=request;
     if(currency!==request.currency||!['CNY','USD'].includes(currency)||!validSlot(slot)||!validDate(date)||
-        date>marketDate(now())||!['save','delete'].includes(action))throw Error('請確認幣別、日期與時段。');
+        date>marketDate(now())||action!=='replace'||!Array.isArray(quotes))throw Error('請確認幣別、日期與時段。');
     const day=new Date(date).getUTCDay();
     if(day===0||day===6||snapshot.holidays.includes(date))throw Error('請選擇銀行營業日。');
     const rows=records(), same=r=>r.date===date&&r.slot===slot;
-    if(JSON.stringify(rows.find(same)?.values??null)!==JSON.stringify(previous))throw Error('此筆已於其他分頁更新，請重新整理後再編輯。');
-    const group=rows.filter(r=>!same(r));
-    if(action==='save'){
-      const values=['1M','3M','6M'].map(t=>request[t]===''?null:Math.round(Number(request[t])*1e6));
-      if(!correct(values))throw Error('請確認報價格式及單位。');
-      group.push({date,slot,values});
-    }
-    localStorage.setItem(storageKey,JSON.stringify(group));
+    const before=rows.filter(same).map(({bank,values})=>({bank,values}));
+    if(JSON.stringify(before)!==JSON.stringify(previous))throw Error('其他分頁已更新此時段，本次未儲存。請先記下本次修改，再重新整理網頁並比對。');
+    if(!quotes.length&&(!before.length||request.clear!==true))throw Error('請先新增銀行報價。');
+    const next=unique(quotes.map(q=>({date,slot,...checkedQuote(q)})));
+    localStorage.setItem(storageKey,JSON.stringify({version:3,rows:[...rows.filter(r=>!same(r)),...next]}));
   }
   const views=['CNY','USD','indication'];
   const triple=a=>Array.isArray(a)&&a.length===3&&a.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<1e8);
@@ -222,7 +243,11 @@ const SwapSite = (() => {
   async function read(path, options={}){
     if(options.method==='POST'){
       if(path!=='/api/sell-buy'+(currency==='USD'?'/usd':'')+'/quote'||!cached)throw Error('請先讀取行情。');
-      try{save(JSON.parse(options.body),cached)}
+      try{
+        const commit=()=>save(JSON.parse(options.body),cached);
+        if(globalThis.navigator?.locks)await navigator.locks.request(storageKey,commit);
+        else commit();
+      }
       catch(e){if(e.name==='SecurityError'||e.name==='QuotaExceededError')throw Error('瀏覽器未開放儲存空間，報價未儲存。');throw e}
       return respond(desk(cached));
     }
@@ -239,5 +264,5 @@ const SwapSite = (() => {
     if(route==='/api/quotes'||route==='/api')return respond(x.quotes);
     throw Error('此功能暫無資料。');
   }
-  return {read,label,indication};
+  return {read,label,indication,bankId};
 })();

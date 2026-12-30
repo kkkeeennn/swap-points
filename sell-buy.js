@@ -1,3 +1,190 @@
+/* Public site only. A date/slot is edited and committed as one group. */
+const SwapBanks=(()=>{
+  'use strict';
+  const terms=['1M','3M','6M'];
+  const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replaceAll('"','&quot;').replaceAll("'","&#39;");
+  const fmt=n=>n==null?'—':(n>0?'+':n<0?'−':'')+(Math.abs(n)/1e6).toFixed(6);
+  const id=bank=>SwapSite.bankId(bank);
+  function parsePoint(raw,currency){
+    const v=raw.normalize('NFKC').trim().replace('−','-');
+    if(!v)return null;
+    const valid=/^[+-]?(?:0(?:\.\d{1,6})?|\.\d{1,6})$/.test(v)||
+      (currency==='USD'&&/^[+-]?[1-9]\.\d{1,6}$/.test(v));
+    if(!valid)throw Error('請填台幣小數價差，最多六位小數，勿填即期匯率或整數點。');
+    return Math.round(Number(v)*1e6);
+  }
+  function ranked(quotes,i){
+    return quotes.filter(q=>q.values[i]!=null).sort((a,b)=>a.values[i]-b.values[i]);
+  }
+  function best(quotes,i){
+    const rows=ranked(quotes,i);
+    if(!rows.length)return null;
+    const value=rows[0].values[i];
+    const names=rows.filter(q=>q.values[i]===value).map(q=>q.bank);
+    return {names,value,count:rows.length};
+  }
+  function comparison(quotes,i,reference){
+    const rows=ranked(quotes,i);
+    if(!rows.length)return '';
+    return '<div class="scroller"><table class="bankComparison"><thead><tr><th>銀行</th><th>詢價點數</th><th>預估 − 詢價</th></tr></thead><tbody>'+
+      rows.map(q=>`<tr><th scope="row">${escape(q.bank)}</th><td>${fmt(q.values[i])}</td><td>${fmt(reference-q.values[i])}</td></tr>`).join('')+
+      '</tbody></table></div><p>差額為正，表示該行點數低於系統預估。詢價只供比對。</p>';
+  }
+  function names(rows){
+    return [...new Map(rows.map(q=>[id(q.bank),q.bank])).values()];
+  }
+  function series(s,select,show){
+    const data=s.trend.rows.map(row=>({...row,offers:row.slot==='close'?[]:
+      (row.slot==='am'?s:s.noon).quotes.filter(q=>q.date===row.date)}));
+    const banks=names(data.flatMap(r=>r.offers));
+    const key=JSON.stringify(banks);
+    if(select.dataset.banks!==key){
+      const picked=select.value;
+      select.replaceChildren(new Option('各天期最低',''),...banks.map(b=>new Option(b,id(b))));
+      select.value=banks.some(b=>id(b)===picked)?picked:'';
+      select.dataset.banks=key;
+    }
+    select.hidden=!show||!banks.length;
+    return data.map(({offers,...row})=>{
+      const rows=select.value?offers.filter(q=>id(q.bank)===select.value):offers;
+      const winners=terms.map((_,i)=>best(rows,i));
+      return {...row,hasBank:offers.length>0,bank:winners.map(w=>w?.value??null),
+        bankNames:winners.map(w=>w?w.names.join('、'):'')};
+    });
+  }
+
+  function bind({dialog,currency,el,sessionName,state,slot,commit}){
+    const day=el('sbDay'),session=el('sbSlot'),list=el('bankRows'),error=el('sbError');
+    const form=el('sbForm'),review=el('sbAsk'),log=el('bankLog');
+    let previous=[],date='',period='',draft='',batch=null,saving=false;
+    const quotes=()=>[...state().quotes,...state().noon.quotes];
+    const inputs=row=>[...row.querySelectorAll('input')];
+    const fingerprint=()=>JSON.stringify([...list.children].map(row=>inputs(row).map(f=>f.value)).filter(v=>v.some(Boolean)));
+    const discard=()=>!saving&&(fingerprint()===draft||window.confirm('尚有未儲存的銀行報價，確定放棄這些變更嗎？'));
+    function add(record){
+      const row=document.createElement('div');
+      row.className='offer';
+      row.innerHTML='<label>銀行名稱或代號<input type="text" maxlength="40" list="bankNames" placeholder="例如 玉山" autocomplete="off"></label>'+
+        terms.map(term=>`<label>${term}<input type="text" placeholder="未詢價" autocomplete="off"></label>`).join('')+
+        '<button type="button" class="removeBank">移除</button>';
+      const [bank,...fields]=inputs(row);
+      if(record){
+        bank.value=record.bank;
+        row.dataset.saved='true';
+        fields.forEach((f,i)=>{if(record.values[i]!=null)f.value=(record.values[i]/1e6).toFixed(6)});
+      }
+      row.querySelector('button').onclick=()=>{
+        row.remove();
+        if(!list.childElementCount)add();
+        preview();
+        el('addBank').focus();
+      };
+      list.append(row);
+      return bank;
+    }
+    function read(strict){
+      const rows=[],seen=new Set();
+      for(const [i,row] of [...list.children].entries()){
+        const [bank,...fields]=inputs(row);
+        const name=bank.value.trim(),key=id(name);
+        if(!row.dataset.saved&&!name&&fields.every(f=>!f.value.trim()))continue;
+        const fail=(field,msg)=>{
+          if(strict){field.focus();throw Error('第 '+(i+1)+' 列　'+msg)}
+        };
+        if(!key){fail(bank,'請填銀行名稱或代號。');continue}
+        if(seen.has(key)){fail(bank,'同一銀行重複，請合併為一列。');continue}
+        let invalid=false;
+        const values=fields.map((field,j)=>{
+          try{return parsePoint(field.value,currency)}
+          catch(e){invalid=true;fail(field,terms[j]+' '+e.message);return null}
+        });
+        if(invalid)continue;
+        if(values.every(v=>v==null)){fail(fields[0],'請至少輸入一個天期，或按「移除」刪除此列。');continue}
+        rows.push({bank:name,values});seen.add(key);
+      }
+      return rows;
+    }
+    function preview(){
+      error.textContent='';
+      const rows=read(false),box=el('bankBest');
+      box.hidden=el('bankHint').hidden=rows.length<2;
+      box.innerHTML=box.hidden?'':terms.map((term,i)=>{
+        const win=best(rows,i);
+        return `<div data-tenor="${term}"><strong class="tenor">${term}</strong>${!win?'未詢價':
+          `<small>${win.count===1?'僅一家':win.names.length>1?'並列最低':'最低'}</small><b>${escape(win.names.join('、'))}</b>${fmt(win.value)}`}</div>`;
+      }).join('');
+    }
+    function edit(ds,k){
+      date=day.value=ds;period=session.value=k;
+      const all=quotes();
+      previous=all.filter(r=>r.date===ds&&r.slot===k).map(({bank,values})=>({bank,values}));
+      list.replaceChildren();
+      el('bankNames').replaceChildren(...names(all).map(b=>new Option(b,b)));
+      previous.forEach(add);
+      if(!previous.length){add();add()}
+      draft=fingerprint();
+      batch=null;review.hidden=true;form.hidden=false;log.hidden=!all.length;log.open=false;
+      dialog.scrollTop=0;
+      preview();
+    }
+    function change(ds,k){
+      if(ds===date&&k===period)return;
+      if(!ds||!discard()){day.value=date;session.value=period;return}
+      edit(ds,k);
+    }
+    day.onchange=()=>change(day.value,period);
+    session.onchange=()=>change(date,session.value);
+    list.oninput=preview;
+    el('addBank').onclick=()=>add().focus();
+    el('sbAdd').onclick=()=>{
+      const s=state();
+      if(!s)return;
+      day.max=s.today;
+      const all=quotes().sort((a,b)=>(b.date+b.slot).localeCompare(a.date+a.slot));
+      el('sbRecords').innerHTML='<table><thead><tr><th>日期與時段</th><th>銀行</th><th>1M</th><th>3M</th><th>6M</th><th></th></tr></thead><tbody>'+
+        all.map(r=>`<tr><td>${r.date} ${sessionName(r.slot)}</td><th scope="row">${escape(r.bank)}</th>${r.values.map(v=>'<td>'+fmt(v)+'</td>').join('')}<td><button type="button" data-date="${r.date}" data-slot="${r.slot}">編輯該時段</button></td></tr>`).join('')+'</tbody></table>';
+      edit(s.today,slot()||(s.clock>='12:00'?'noon':'am'));
+      dialog.showModal();
+    };
+    el('sbRecords').onclick=e=>{
+      const {date,slot}=e.target.dataset;
+      if(date&&slot)change(date,slot);
+    };
+    el('sbClose').onclick=el('sbCancel').onclick=()=>{if(discard())dialog.close()};
+    dialog.addEventListener('cancel',e=>{if(!discard())e.preventDefault()});
+    el('sbBack').onclick=()=>{
+      batch=null;review.hidden=true;form.hidden=false;log.hidden=!quotes().length;error.textContent='';
+      el('sbSave').focus();
+    };
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(saving)return;
+      try{
+        if(date!==day.value||period!==session.value)throw Error('請先確認詢價日期與時段。');
+        const rows=read(true);
+        if(!rows.length&&!previous.length)throw Error('請填寫銀行名稱及至少一個天期。');
+        const removed=previous.filter(p=>!rows.some(q=>id(q.bank)===id(p.bank)));
+        const lines=rows.map(q=>q.bank+'　'+q.values.map((v,i)=>terms[i]+' '+fmt(v)).join('　'));
+        if(removed.length)lines.push('將移除原紀錄　'+removed.map(r=>r.bank).join('、'));
+        batch={currency,action:'replace',date,slot:period,previous,quotes:rows,clear:!rows.length};
+        el('sbConfirmText').textContent=[date+' '+sessionName(period)+'　'+currency+'/TWD　'+rows.length+' 家銀行',...lines].join('\n');
+        el('sbConfirm').textContent=rows.length?'確認儲存':'確認刪除此時段報價';
+        error.textContent='';review.hidden=false;form.hidden=log.hidden=true;
+        el('sbConfirm').focus();
+      }catch(e){error.textContent=e.message}
+    };
+    el('sbConfirm').onclick=async()=>{
+      if(!batch||saving)return;
+      saving=el('sbConfirm').disabled=el('sbBack').disabled=true;
+      try{await commit(batch);batch=null;dialog.close()}
+      catch(e){error.textContent=e.message||'儲存失敗，請檢查瀏覽器儲存空間。'}
+      finally{saving=el('sbConfirm').disabled=el('sbBack').disabled=false}
+    };
+  }
+  return {bind,series,comparison,escape,parsePoint,best};
+})();
+
 /* One fixing supplies every number. Rates are in 1/100,000 and points in 1/1,000,000. */
 const SwapBrief = (() => {
   'use strict';
@@ -39,7 +226,7 @@ const SwapBrief = (() => {
   let active=null,lastKey='';
   function render(current,previous,compared,usd,selectTerm){
     const host=el('brief'),detail=el('explain');
-    const key=JSON.stringify([current.stamp,current.values,current.calc,current.bank,previous,compared]);
+    const key=JSON.stringify([current.stamp,current.values,current.calc,current.quotes,previous,compared]);
     if(lastKey===key)return;
     if(host.dataset.stamp!==current.stamp)active=null;
     host.dataset.stamp=current.stamp;
@@ -75,11 +262,11 @@ const SwapBrief = (() => {
       el('raw').open=false;
       el('observations').open=false;
       if(detail.hidden)return;
-      const i=index,v=current.values[i],q=current.bank[i],term=terms[i];
+      const i=index,v=current.values[i],term=terms[i];
       el('mathTitle').textContent=term+' 換算方式';
       el('raw').hidden=!calc;
       el('goTrend').hidden=!calc;
-      const quote=q==null?'':`<p>個人詢價 ${pts(q)}，${SwapSite.label}減詢價為 ${pts(v-q)}。這筆詢價只供比對。</p>`;
+      const quote=SwapBanks.comparison(current.quotes,i,v);
       if(!calc){
         el('steps').innerHTML='<p>點數 ＝ 遠期 − 即期。年化利差 ＝ −點數 ÷ 即期 × '+factors[i]+'。'+hint.textContent+'</p>'+quote;
         return;
@@ -135,9 +322,9 @@ if(['#quotes','#modelA','#history'].includes(location.hash)){
 }
 el(currency).setAttribute('aria-current','page');
 document.querySelectorAll('[data-tool]').forEach(link=>link.href='./tools.html?from='+currency.toLowerCase()+'#'+link.dataset.tool);
-const fields=['sb1','sb3','sb6'].map(el);
+
 const dialog=el('sbDialog'), graph=el('sbPlot'), svg=graph.querySelector('svg');
-let data=null, selected=null, retry=0, seq=0, loading=false, saving=false, previous=null, pending=null;
+let data=null, selected=null, retry=0, seq=0, loading=false, saving=false;
 const fmt=n=>n==null?'—':(n>0?'+':n<0?'−':'')+(Math.abs(n)/1000000).toFixed(6);
 const dayAge=(end,start)=>Math.round((Date.parse(end)-Date.parse(start))/86400000);
 const arrow=v=>v==null?'—':v>0?'↑ '+fmt(v):v<0?'↓ '+fmt(v):'持平';
@@ -199,20 +386,16 @@ function renderBook(full){
 }
 
 function buildSeries(){
-  series=snapshot.trend.rows.map(row=>{
-    const rfq=row.slot==='close'?null:periodView(row.slot).quotes.find(q=>q.date===row.date);
-    return {...row,bank:rfq?.values||[]};
-  });
+  series=SwapBanks.series(snapshot,el('bankSelect'),el('showBank').checked);
 }
-
+el('bankSelect').onchange=()=>{buildSeries();plot()};
 function render(s){
   if(!s.noon||s.currency!==currency)throw new Error('資料不符，請重新整理。');
   if(snapshot?.today!==s.today||snapshot.auto!==s.auto)chosen=null;
   if(!s.taibor && snapshot?.taibor)s.taibor=snapshot.taibor;
   snapshot=s;
   const all=s.calendar.slice().reverse().flatMap(day=>slots.filter(k=>day[k]).map(k=>{
-    const rfq=periodView(k).quotes.find(q=>q.date===day.date);
-    return {...day[k],slot:k,date:day.date,bank:rfq?.values||[]};
+    return {...day[k],slot:k,date:day.date,quotes:periodView(k).quotes.filter(r=>r.date===day.date)};
   }));
   const slot=chosen||all.at(-1)?.slot||'am';
   data=periodView(slot);
@@ -247,7 +430,7 @@ function render(s){
   message(warn.join(' '));plot();
 }
 const tabs=[...el('terms').querySelectorAll('button')];
-el('showBank').onchange=()=>plot();
+el('showBank').onchange=()=>{buildSeries();plot()};
 function selectTerm(i){
   selected=i;
   plot();
@@ -287,7 +470,7 @@ function plot(){
       '虛線為 '+future.map(d=>fmtDate(d.date)).join('、')+' 的收盤預測，從 '+fmtDate(past.at(-1).date)+' '+sessionName(past.at(-1).slot)+' 起算。':'目前沒有可銜接的兩日預測，僅顯示歷史資料。';
   }
   el('closeHint').hidden=el('closeKey').hidden;
-  el('bankKey').hidden=!series.some(x=>active.some(i=>x.bank[i]!=null));
+  el('bankKey').hidden=!series.some(x=>x.hasBank);
   if(!n){
     svg.replaceChildren();hit=[];el('trend').textContent='近 30 天尚無可用的盤中或收盤資料。';return;
   }
@@ -363,7 +546,7 @@ function showPoint(i){
   const time=item.stamp?' '+item.stamp.slice(11):'';
   tip.innerHTML='<strong></strong>'+active.map(j=>
     `<div><span class="tenor" data-tenor="${labels[j]}">${labels[j]}</span><b>${fmt(item.values[j])}</b></div>`+
-    (!el('showBank').checked||item.bank[j]==null?'':`<small>銀行詢價 ${fmt(item.bank[j])}</small>`)).join('');
+    (!el('showBank').checked||item.bank[j]==null?'':`<small>${SwapBanks.escape(item.bankNames[j])} ${fmt(item.bank[j])}</small>`)).join('');
   tip.querySelector('strong').textContent=fmtDate(item.date)+' '+(item.slot==='forecast'?'預測收盤':sessionName(item.slot)+time);
   tip.hidden=false;
   tip.style.left=Math.max(0,Math.min(graph.clientWidth-tip.offsetWidth,x+tip.offsetWidth+12>graph.clientWidth?x-tip.offsetWidth-8:x+8))+'px';
@@ -418,88 +601,17 @@ async function refresh(manual=false){
     el('refresh').disabled=false;el('stamp').textContent='未連線';el('stamp').dataset.warn='true';
   }finally{loading=false}
 }
-function setEdit(day,slot=el('sbSlot').value){
-  el('sbSlot').value=slot;
-  const existing=periodView(slot).quotes.find(r=>r.date===day);
-  previous=existing?existing.values.slice():null;
-  pending=null;
-  el('sbForm').hidden=false;el('sbAsk').hidden=true;
-  el('sbTitle').textContent=name+(existing?' · 修改銀行報價':' · 記錄銀行報價');
-  el('sbDay').value=day;
-  fields.forEach((f,i)=>{f.value=previous?.[i]==null?'':(previous[i]/1000000).toFixed(6)});
-  el('sbRemove').hidden=!existing;
-  el('sbEditHint').textContent=(existing?'此時段已有報價，清空個別欄位可移除該天期。':'')+
-    '未詢價的天期可留白。報價只存於此瀏覽器，不會上傳或調整估值。共用電腦請留意其他使用者可能看見。';
-  el('sbError').textContent='';
-  dialog.scrollTop=0;
-}
-function openDialog(){
-  if(!snapshot)return;
-  el('sbDay').max=data.today;
-  const records=['am','noon'].flatMap(slot=>periodView(slot).quotes.map(r=>({...r,slot})))
-    .sort((a,b)=>(b.date+b.slot).localeCompare(a.date+a.slot));
-  el('sbRecords').innerHTML=records.length?
-    '<div class="scroller"><table><thead><tr><th>詢價日期與時段</th><th>1M</th><th>3M</th><th>6M</th><th></th></tr></thead><tbody>'+
-    records.map(r=>`<tr><td>${r.date} ${sessionName(r.slot)}</td>${r.values.map(v=>'<td>'+fmt(v)+'</td>').join('')}<td><button type="button" data-slot="${r.slot}" data-rfq="${r.date}">編輯</button></td></tr>`).join('')+
-    '</tbody></table></div>':'';
-  setEdit(data.today,chosen||(snapshot.clock>='12:00'?'noon':'am'));
-  dialog.showModal();
-}
-el('sbDay').onchange=e=>{if(e.target.value)setEdit(e.target.value)};
-el('sbSlot').onchange=()=>setEdit(el('sbDay').value);
-el('sbRecords').onclick=e=>{if(e.target.dataset.rfq&&!saving)setEdit(e.target.dataset.rfq,e.target.dataset.slot)};
-el('sbAdd').onclick=()=>openDialog();
-
-el('sbClose').onclick=el('sbCancel').onclick=()=>{if(!saving)dialog.close()};
-dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault()});
-el('sbBack').onclick=()=>{
-  pending=null;el('sbAsk').hidden=true;el('sbForm').hidden=false;el('sbError').textContent='';
-};
-function confirm(action){
-  const date=el('sbDay').value, remove=action==='delete';
-  el('sbError').textContent='';
-  const slot=el('sbSlot').value;
-  pending={currency,date,slot,action,previous};
-  const items=[];
-  if(!remove){
-    for(const [i,f] of fields.entries()){
-      const value=f.value.trim().replace('−','-').replace('＋','+');
-      if(value&&!/^[+-]?(?:0(?:\.\d{1,6})?|\.\d{1,6})$/.test(value)&&!(usd&&/^[+-]?[1-9]\.\d{1,6}$/.test(value))){
-        const num=Number(value);
-        const tooBig=Number.isFinite(num)&&Math.abs(num)>=(usd?10:1);
-        el('sbError').textContent=tooBig
-          ? labels[i]+' 數值過大，請填每 1 '+name+' 的台幣小數價差，勿填即期匯率或整數點。'
-          : labels[i]+' 格式不符，請填每 1 '+name+' 的台幣小數價差（最多六位小數，保留正負號）。';
-        f.focus();return;
-      }
-      pending[labels[i]]=value;
-      if(value)items.push(labels[i]+'  '+fmt(Math.round(Number(value)*1e6)));
-      else if(previous?.[i]!=null)items.push(labels[i]+'  移除');
-    }
-    if(!fields.some(f=>f.value.trim())){el('sbError').textContent='請至少輸入一個天期。';return}
+SwapBanks.bind({
+  dialog, currency, el, sessionName, state:()=>snapshot, slot:()=>chosen,
+  commit:async batch=>{
+    saving=true;++seq;clearTimeout(retry);
+    try{
+      const s=await request('/quote',{method:'POST',body:JSON.stringify(batch)});
+      render(s);
+      el('stamp').textContent=batch.date+' '+sessionName(batch.slot)+'已儲存 '+batch.quotes.length+' 家銀行報價，估值不變。';
+    }finally{saving=false}
   }
-  const note='只存於此瀏覽器供比對，不會改變估值或預測。';
-  el('sbConfirmText').textContent=remove?`確定刪除 ${date} ${sessionName(slot)}的詢價紀錄？${note}`:
-    `${date} ${sessionName(slot)}　SELL / BUY\n${items.join('\n')}\n${previous?'將替換此時段紀錄。':''}${note}`;
-  el('sbForm').hidden=true;el('sbAsk').hidden=false;
-  el('sbConfirm').textContent=remove?'確認刪除':'確認儲存';
-  el('sbConfirm').focus();
-}
-el('sbForm').onsubmit=e=>{e.preventDefault();confirm('save')};
-el('sbRemove').onclick=()=>confirm('delete');
-el('sbConfirm').onclick=async()=>{
-  if(saving||!pending)return;
-  saving=true;++seq;clearTimeout(retry);
-  el('sbConfirm').disabled=el('sbBack').disabled=true;
-  try{
-    const s=await request('/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending)});
-    render(s);dialog.close();
-    el('stamp').textContent=(pending.action==='delete'?'已刪除報價':'已儲存 '+pending.date+' '+sessionName(pending.slot)+'報價')+'，估值不變';
-    pending=null;
-  }catch(e){el('sbError').textContent=e.message||'儲存失敗，請確認瀏覽器允許儲存。'}
-  finally{saving=false;el('sbConfirm').disabled=el('sbBack').disabled=false}
-};
-
+});
 let reading=false;
 async function readContext(){
   if(reading||!el('context').open)return;

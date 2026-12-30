@@ -6,12 +6,12 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://br-falling-wave-brpox5uv-swapclock.compute.c-6.ap-southeast-1.aws.neon.tech; base-uri 'none'; form-action 'none'">
-<script defer src="./online.js?v=trend2"></script>
+<script defer src="./online.js?v=banks3"></script>
 <title>人民幣兌台幣｜SWAP 點數</title>
-<link rel="stylesheet" href="./sell-buy.css?v=trend2">
-<link rel="stylesheet" href="./forecast.css?v=trend2">
-<script defer src="./sell-buy.js?v=trend2"></script>
-<script defer src="./forecast.js?v=trend2"></script>
+<link rel="stylesheet" href="./sell-buy.css?v=banks3">
+<link rel="stylesheet" href="./forecast.css?v=banks3">
+<script defer src="./sell-buy.js?v=banks3"></script>
+<script defer src="./forecast.js?v=banks3"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -62,7 +62,7 @@
     <button aria-pressed="false" class="tenor" data-tenor="6M">6M</button>
    </div>
   </div>
-  <div class="legend"><span id="amKey">上午 10:00</span><span id="noonKey">下午 13:00</span><span id="closeKey" hidden>收盤回算</span><span id="futureKey" hidden>兩日預測</span><label id="bankKey" hidden><input type="checkbox" id="showBank"> 顯示銀行詢價</label><small id="range"></small></div>
+  <div class="legend"><span id="amKey">上午 10:00</span><span id="noonKey">下午 13:00</span><span id="closeKey" hidden>收盤回算</span><span id="futureKey" hidden>兩日預測</span><label id="bankKey" hidden><input type="checkbox" id="showBank"> 顯示銀行詢價</label><select id="bankSelect" aria-label="走勢圖比對銀行" hidden></select><small id="range"></small></div>
   <div id="sbPlot" aria-label="用左右鍵逐筆查看點數" role="group"><svg role="img" aria-labelledby="plotTitle range trend"></svg><div id="sbTip" aria-live="polite" aria-atomic="true" hidden></div></div>
   <p id="trend" class="caption"></p>
   <p id="projectionDates" hidden class="caption"></p><p id="closeHint" class="caption" hidden>空心圓代表用臺銀收盤牌告回算的估值，僅作走勢參考，不列入早、午紀錄。</p>
@@ -129,24 +129,27 @@
  <footer>雲端定時更新　·　個人詢價只存於此瀏覽器　·　估值僅供參考，實際成交請向銀行確認。</footer>
 </main>
 <dialog id="sbDialog" aria-labelledby="sbTitle">
- <div class="chartTop"><h2 id="sbTitle">記錄銀行報價</h2><button id="sbClose" aria-label="關閉詢價紀錄">×</button></div>
- <p class="sbNote">CNY/TWD · SELL/BUY。僅存此瀏覽器供比對，不影響估值或預測。請使用同一家銀行的報價，每個日期和時段保留一組。</p>
+ <div class="chartTop"><h2 id="sbTitle">記錄銀行報價</h2><button type="button" id="sbClose" aria-label="關閉詢價紀錄">×</button></div>
+ <p class="sbNote">CNY/TWD · SELL/BUY　只存於此瀏覽器，不上傳，也不影響估值及 AI 預測。</p>
  <form id="sbForm" autocomplete="off">
   <div class="sbWhen">
    <label>詢價日期<input type="date" id="sbDay" required></label>
    <label>詢價時段<select id="sbSlot"><option value="am">上午 10:00</option><option value="noon">下午 13:00</option></select></label>
   </div>
-  <div id="sbFields">
-   <label>1M<input id="sb1" type="text" placeholder="未詢價" maxlength="10"></label>
-   <label>3M<input id="sb3" type="text" placeholder="未詢價" maxlength="10"></label>
-   <label>6M<input id="sb6" type="text" placeholder="未詢價" maxlength="10"></label>
-  </div>
-  <p class="sbNote">填遠期減即期的點數，保留正負號，每 1 人民幣以台幣計。請勿填入整數點或即期匯率。</p>
-  <div id="sbEditHint"></div>
-  <div class="sbButtons"><button id="sbRemove" type="button" hidden>刪除此筆</button><button type="button" class="btn" id="sbCancel">取消</button><button id="sbSave" type="submit" class="btn btnPrimary">儲存報價</button></div>
+  <div class="bankHeading"><h3>各銀行報價</h3><button id="addBank" class="btn" type="button">＋ 新增銀行</button></div>
+  <p class="sbNote">每家銀行填一列。點數用遠期減即期，保留正負號，未詢價的天期留白。</p>
+  <datalist id="bankNames"></datalist>
+  <div id="bankRows"></div>
+  <div id="bankBest" aria-live="polite" hidden></div>
+  <p id="bankHint" class="sbNote" hidden>每個天期分開比較最低點數。請確認各家金額、交割日與交易方向相同。</p>
+  <div class="sbButtons"><button type="button" class="btn" id="sbCancel">取消</button><button id="sbSave" type="submit" class="btn btnPrimary">儲存報價</button></div>
  </form>
- <div id="sbAsk" hidden><p id="sbConfirmText"></p><div class="sbButtons"><button class="btn" id="sbBack">返回編輯</button><button class="btn btnPrimary" id="sbConfirm">確認</button></div></div>
+ <div id="sbAsk" hidden>
+  <p id="sbConfirmText"></p>
+  <div class="sbButtons"><button class="btn" id="sbBack">返回編輯</button><button class="btn btnPrimary" id="sbConfirm">確認儲存</button></div>
+ </div>
  <div id="sbError" role="alert"></div>
- <div id="sbRecords"></div>
+ <details id="bankLog" hidden><summary>歷史詢價紀錄</summary><div id="sbRecords" class="scroller"></div></details>
 </dialog>
+
 </body></html>
