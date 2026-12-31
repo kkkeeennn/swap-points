@@ -6,11 +6,11 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://br-falling-wave-brpox5uv-swapclock.compute.c-6.ap-southeast-1.aws.neon.tech; base-uri 'none'; form-action 'none'">
-<script defer src="./online.js?v=banks3"></script>
+<script defer src="./online.js?v=bankstats1"></script>
 <title>美元兌台幣｜SWAP 點數</title>
-<link rel="stylesheet" href="./sell-buy.css?v=banks3">
+<link rel="stylesheet" href="./sell-buy.css?v=bankstats1">
 <link rel="stylesheet" href="./forecast.css?v=banks3">
-<script defer src="./sell-buy.js?v=banks3"></script>
+<script defer src="./sell-buy.js?v=bankstats1"></script>
 <script defer src="./forecast.js?v=banks3"></script>
 </head>
 <body>
@@ -149,7 +149,29 @@
   <div class="sbButtons"><button class="btn" id="sbBack">返回編輯</button><button class="btn btnPrimary" id="sbConfirm">確認儲存</button></div>
  </div>
  <div id="sbError" role="alert"></div>
- <details id="bankLog" hidden><summary>歷史詢價紀錄</summary><div id="sbRecords" class="scroller"></div></details>
+ <details id="bankLog">
+  <summary>歷史詢價紀錄</summary>
+  <div class="logSwitch" role="group" aria-label="歷史詢價檢視">
+   <button id="logList" type="button" aria-pressed="true" aria-controls="sbRecords">詢價明細</button>
+   <button id="logCompare" type="button" aria-pressed="false" aria-controls="bankStats">與估值比較</button>
+  </div>
+  <div id="sbRecords" class="scroller"></div>
+  <section id="bankStats" aria-label="USD 歷史詢價與估值比較" hidden>
+   <div class="statsFilters">
+    <label>銀行<select id="statsBank"></select></label>
+    <label>比對時段<select id="statsSlot"><option value="am">上午 10:00</option><option value="noon">下午 13:00</option></select></label>
+   </div>
+   <div aria-live="polite" aria-atomic="true">
+    <p id="statsRange" class="sbNote"></p>
+    <table id="statsTable" aria-label="各天期報價與估值的歷史比對">
+     <thead><tr><th scope="col">天期</th><th scope="col">配對筆數</th><th scope="col">平均絕對差距</th><th scope="col">走勢吻合率</th></tr></thead>
+     <tbody id="statsRows"></tbody>
+    </table>
+    <p id="statsNotice" class="sbNote"></p>
+   </div>
+   <p class="sbNote" id="statsNote">以台幣／美元計算差距。各天期比較前後兩次配對，同升、同降或都持平算吻合。這是歷史比對，不代表 AI 預測準確率。</p>
+  </section>
+ </details>
 </dialog>
 
 </body></html>

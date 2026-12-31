@@ -365,6 +365,20 @@ h1{font-size:26px}
 #bankBest b{display:block;margin:4px 0}
 #bankLog{border-top:1px solid var(--line);margin-top:16px}
 #bankLog summary{font-size:14px;color:var(--green);padding:12px 0 3px}
+#bankLog .logSwitch{display:inline-flex;gap:3px;background:#edf3f4;border-radius:10px;padding:3px;margin:12px 0 5px}
+#bankLog .logSwitch button{padding:8px 14px;font-size:14px;color:var(--mid);border-radius:8px}
+#bankLog .logSwitch button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #163e4315;color:var(--green);font-weight:650}
+#bankStats .statsFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(125px,.6fr);gap:12px}
+#bankStats .statsFilters label{margin-top:8px;font-size:13px}
+#bankStats .statsFilters select{min-width:0;width:100%;font-weight:500}
+#statsRange{margin:12px 0 8px}
+#statsTable{font-size:14px;font-variant-numeric:tabular-nums}
+#statsTable th{white-space:normal}
+#statsTable th[scope=row]{background:transparent;border-top:1px solid #e7edef}
+#statsTable tbody td:last-child{font-weight:650}
+#statsTable small{font-size:12px;font-weight:400;color:var(--mid);margin-left:8px}
+#statsNotice{color:#854710}
+#statsNote{margin-top:10px}
 #sbRecords{margin:8px 0 0;max-height:230px}
 #sbRecords table{min-width:566px}
 #sbRecords td:first-child,#sbRecords button{white-space:nowrap}
@@ -374,6 +388,12 @@ h1{font-size:26px}
 #bankSelect{max-width:160px;padding:4px 7px;border-radius:7px;border:1px solid #cbd6e7;background:white;color:var(--ink);font:inherit}
 #sbTip small{overflow:hidden;text-overflow:ellipsis;max-width:220px}
 @media(max-width:660px){
+ #statsTable{font-size:13px}
+ #statsTable th,#statsTable td{padding:9px 3px}
+ #statsTable thead th{font-size:12px}
+ #statsTable small{display:block;margin:0}
+ #bankStats .statsFilters{gap:7px}
+ #bankLog .logSwitch button{min-height:40px}
  #sbDialog{padding:14px}
  #bankRows .offer{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
  #bankRows label:first-child{grid-column:1/3}

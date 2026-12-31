@@ -34,6 +34,42 @@ const SwapBanks=(()=>{
   function names(rows){
     return [...new Map(rows.map(q=>[id(q.bank),q.bank])).values()];
   }
+  // Rebuild from saved quotes, including edits and deletions. Units are millionths
+  // of TWD. Each tenor keeps its own previous matched pair across inquiry dates.
+  function statistics(rows,fixings){
+    const banks=new Map();
+    let unnamed=0;
+    const bucket=()=>({dates:[],missing:0,terms:terms.map(()=>({
+      n:0,total:0,hits:0,moves:0,mean:null,rate:null
+    }))});
+    for(const q of [...rows].sort((a,b)=>a.date.localeCompare(b.date))){
+      const key=id(q.bank);
+      if(key===id('未命名銀行')){unnamed++;continue}
+      if(!banks.has(key))banks.set(key,{am:bucket(),noon:bucket()});
+      const bank=banks.get(key),group=bank[q.slot];
+      bank.name=q.bank;
+      const mark=fixings[q.date+'|'+q.slot];
+      if(!mark){group.missing++;continue}
+      group.dates.push(q.date);
+      q.values.forEach((quote,i)=>{
+        const estimate=mark.values[i],m=group.terms[i];
+        if(quote==null||estimate==null)return;
+        if(m.n){
+          if(Math.sign(quote-m.quote)===Math.sign(estimate-m.estimate))m.hits++;
+          m.moves++;
+        }
+        m.quote=quote;m.estimate=estimate;
+        m.total+=Math.abs(quote-estimate);m.n++;
+      });
+    }
+    for(const bank of banks.values())for(const group of [bank.am,bank.noon]){
+      for(const m of group.terms){
+        if(m.n)m.mean=Math.round(m.total/m.n);
+        if(m.moves)m.rate=Math.round(1000*m.hits/m.moves)/10;
+      }
+    }
+    return {banks,unnamed};
+  }
   function series(s,select,show){
     const data=s.trend.rows.map(row=>({...row,offers:row.slot==='close'?[]:
       (row.slot==='am'?s:s.noon).quotes.filter(q=>q.date===row.date)}));
@@ -57,11 +93,64 @@ const SwapBanks=(()=>{
   function bind({dialog,currency,el,sessionName,state,slot,commit}){
     const day=el('sbDay'),session=el('sbSlot'),list=el('bankRows'),error=el('sbError');
     const form=el('sbForm'),review=el('sbAsk'),log=el('bankLog');
+    const bankFilter=el('statsBank'),timeFilter=el('statsSlot');
+    let stats,lastReport='';
     let previous=[],date='',period='',draft='',batch=null,saving=false;
     const quotes=()=>[...state().quotes,...state().noon.quotes];
     const inputs=row=>[...row.querySelectorAll('input')];
     const fingerprint=()=>JSON.stringify([...list.children].map(row=>inputs(row).map(f=>f.value)).filter(v=>v.some(Boolean)));
     const discard=()=>!saving&&(fingerprint()===draft||window.confirm('尚有未儲存的銀行報價，確定放棄這些變更嗎？'));
+    function showLog(compare){
+      el('logList').setAttribute('aria-pressed',String(!compare));
+      el('logCompare').setAttribute('aria-pressed',String(compare));
+      el('sbRecords').hidden=compare;
+      el('bankStats').hidden=!compare;
+      if(compare)showStats();
+    }
+    function showStats(){
+      const bank=stats.banks.get(bankFilter.value),periodStats=bank?.[timeFilter.value];
+      const dates=periodStats?.dates||[],warnings=[];
+      const hasPairs=dates.length>0;
+      el('statsTable').hidden=el('statsNote').hidden=!hasPairs;
+      el('statsRows').innerHTML=hasPairs?periodStats.terms.map((m,i)=>{
+        const mean=m.n?(m.mean/1e6).toFixed(6):'—';
+        const trend=m.moves?m.rate.toFixed(1)+'%<small>（'+m.hits+'/'+m.moves+'）</small>':m.n?'<small>需 2 筆</small>':'—';
+        return `<tr><th scope="row">${terms[i]}</th><td>${m.n}</td><td>${mean}</td><td>${trend}</td></tr>`;
+      }).join(''):'';
+      const caption=el('statsRange');
+      if(hasPairs){
+        caption.textContent=dates[0]+(dates.length>1?' 至 '+dates.at(-1):'')+'　·　只比對同日、同時段已儲存的報價';
+      }else if(!bank){
+        caption.textContent=stats.unnamed?'尚無具名銀行的報價。':'儲存銀行報價後，這裡會自動比對同時段的系統估值。';
+      }else{
+        caption.textContent=periodStats.missing?'此時段尚無可配對的估值。':'這家銀行在此時段尚無詢價紀錄。';
+      }
+      if(periodStats?.missing)warnings.push(periodStats.missing+' 筆缺少同時段估值，暫不計入。');
+      if(stats.unnamed)warnings.push(stats.unnamed+' 筆未命名銀行報價未計入，請在詢價明細補上銀行名稱。');
+      el('statsNotice').textContent=warnings.join(' ');
+      el('statsNotice').hidden=!warnings.length;
+    }
+    function refreshHistory(s){
+      const input=JSON.stringify([s.quotes,s.noon.quotes,s.quoteFixings]);
+      if(input===lastReport)return;
+      const all=[...s.quotes,...s.noon.quotes].sort((a,b)=>(b.date+b.slot).localeCompare(a.date+a.slot));
+      stats=statistics(all,s.quoteFixings);
+      const picked=bankFilter.value;
+      const choices=[...stats.banks].sort((a,b)=>a[1].name.localeCompare(b[1].name,'zh-TW'));
+      bankFilter.replaceChildren(...choices.map(([key,b])=>new Option(b.name,key)));
+      if(stats.banks.has(picked))bankFilter.value=picked;
+      bankFilter.closest('.statsFilters').hidden=!choices.length;
+      el('sbRecords').innerHTML=!all.length?'<p class="sbNote">尚無已儲存的詢價紀錄。</p>':
+        '<table><thead><tr><th>日期與時段</th><th>銀行</th><th>1M</th><th>3M</th><th>6M</th><th></th></tr></thead><tbody>'+
+        all.map(r=>`<tr><td>${r.date} ${sessionName(r.slot)}</td><th scope="row">${escape(r.bank)}</th>${r.values.map(v=>'<td>'+fmt(v)+'</td>').join('')}<td><button type="button" data-date="${r.date}" data-slot="${r.slot}">編輯該時段</button></td></tr>`).join('')+'</tbody></table>';
+      if(!el('bankStats').hidden)showStats();
+      lastReport=input;
+    }
+    bankFilter.onchange=timeFilter.onchange=showStats;
+    el('logList').onclick=()=>showLog(false);
+    const revealLog=()=>{if(dialog.open&&log.open)log.scrollIntoView({block:'nearest'})};
+    log.ontoggle=revealLog;
+    el('logCompare').onclick=()=>{showLog(true);revealLog()};
     function add(record){
       const row=document.createElement('div');
       row.className='offer';
@@ -124,7 +213,12 @@ const SwapBanks=(()=>{
       previous.forEach(add);
       if(!previous.length){add();add()}
       draft=fingerprint();
-      batch=null;review.hidden=true;form.hidden=false;log.hidden=!all.length;log.open=false;
+      batch=null;review.hidden=true;form.hidden=false;log.hidden=false;log.open=false;
+      showLog(false);
+      const latest=all.filter(q=>stats.banks.has(id(q.bank))).sort((a,b)=>b.date.localeCompare(a.date));
+      const preferred=latest.find(q=>q.slot===k)||latest[0];
+      if(preferred)bankFilter.value=id(preferred.bank);
+      timeFilter.value=preferred?.slot||k;
       dialog.scrollTop=0;
       preview();
     }
@@ -141,9 +235,6 @@ const SwapBanks=(()=>{
       const s=state();
       if(!s)return;
       day.max=s.today;
-      const all=quotes().sort((a,b)=>(b.date+b.slot).localeCompare(a.date+a.slot));
-      el('sbRecords').innerHTML='<table><thead><tr><th>日期與時段</th><th>銀行</th><th>1M</th><th>3M</th><th>6M</th><th></th></tr></thead><tbody>'+
-        all.map(r=>`<tr><td>${r.date} ${sessionName(r.slot)}</td><th scope="row">${escape(r.bank)}</th>${r.values.map(v=>'<td>'+fmt(v)+'</td>').join('')}<td><button type="button" data-date="${r.date}" data-slot="${r.slot}">編輯該時段</button></td></tr>`).join('')+'</tbody></table>';
       edit(s.today,slot()||(s.clock>='12:00'?'noon':'am'));
       dialog.showModal();
     };
@@ -154,7 +245,7 @@ const SwapBanks=(()=>{
     el('sbClose').onclick=el('sbCancel').onclick=()=>{if(discard())dialog.close()};
     dialog.addEventListener('cancel',e=>{if(!discard())e.preventDefault()});
     el('sbBack').onclick=()=>{
-      batch=null;review.hidden=true;form.hidden=false;log.hidden=!quotes().length;error.textContent='';
+      batch=null;review.hidden=true;form.hidden=false;log.hidden=false;error.textContent='';
       el('sbSave').focus();
     };
     form.onsubmit=e=>{
@@ -181,8 +272,9 @@ const SwapBanks=(()=>{
       catch(e){error.textContent=e.message||'儲存失敗，請檢查瀏覽器儲存空間。'}
       finally{saving=el('sbConfirm').disabled=el('sbBack').disabled=false}
     };
+    return refreshHistory;
   }
-  return {bind,series,comparison,escape,parsePoint,best};
+  return {bind,series,comparison,escape,parsePoint,best,statistics};
 })();
 
 /* One fixing supplies every number. Rates are in 1/100,000 and points in 1/1,000,000. */
@@ -408,6 +500,7 @@ function render(s){
   el('stamp').textContent=s.today+'　·　'+(s.refreshing?'更新中…':s.checked?'雲端檢查 '+s.checked.slice(5):'等待更新');
   delete el('stamp').dataset.warn;
   renderBook(s);
+  refreshHistory(s);
   if(s.problem)warn.push(s.problem);
   if(s.weekend)warn.push('週末休市，顯示最近一筆紀錄。');
   else if(s.holiday)warn.push('國定假日休市，顯示最近一筆紀錄。');
@@ -601,7 +694,7 @@ async function refresh(manual=false){
     el('refresh').disabled=false;el('stamp').textContent='未連線';el('stamp').dataset.warn='true';
   }finally{loading=false}
 }
-SwapBanks.bind({
+const refreshHistory=SwapBanks.bind({
   dialog, currency, el, sessionName, state:()=>snapshot, slot:()=>chosen,
   commit:async batch=>{
     saving=true;++seq;clearTimeout(retry);

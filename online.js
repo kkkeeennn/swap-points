@@ -45,11 +45,27 @@ const SwapSite = (() => {
     const legacy=Array.isArray(stored);
     const rows=legacy?stored:stored?.version===3?stored.rows:null;
     if(!Array.isArray(rows))throw Error('儲存格式異常，請檢查瀏覽器資料。');
-    return unique(rows.map(r=>{
+    const checked=unique(rows.map(r=>{
       if(!validDate(r.date)||!validSlot(r.slot))throw Error('詢價日期或時段異常。');
       const quote=checkedQuote({bank:legacy&&r.bank==null?'未命名銀行':r.bank,values:r.values});
       return {date:r.date,slot:r.slot,...quote};
     }));
+    return {rows:checked,fixings:stored.fixings||{}};
+  }
+  // The local copy is only for RFQ statistics after a fixing leaves the public calendar.
+  // Never use a close, forecast, other time slot, or the unadjusted USD series.
+  function quoteFixings(rows,calendar,archive){
+    const days=new Map(calendar.map(d=>[d.date,d])),found={};
+    for(const {date,slot} of rows){
+      const key=date+'|'+slot;
+      if(found[key])continue;
+      const mark=days.get(date)?.[slot]||archive[key];
+      if(!mark||!triple(mark.values)||!validStamp(mark.stamp)||marketDate(mark.stamp)!==date)continue;
+      const time=mark.stamp.slice(11);
+      if(slot==='am'?(time<'09:00'||time>'10:30'):(time<'12:00'||time>'13:30'))continue;
+      found[key]={stamp:mark.stamp,values:mark.values};
+    }
+    return found;
   }
   function save(request, snapshot){
     const {action,date,slot,previous,quotes}=request;
@@ -57,12 +73,14 @@ const SwapSite = (() => {
         date>marketDate(now())||action!=='replace'||!Array.isArray(quotes))throw Error('請確認幣別、日期與時段。');
     const day=new Date(date).getUTCDay();
     if(day===0||day===6||snapshot.holidays.includes(date))throw Error('請選擇銀行營業日。');
-    const rows=records(), same=r=>r.date===date&&r.slot===slot;
+    const {rows,fixings}=records(), same=r=>r.date===date&&r.slot===slot;
     const before=rows.filter(same).map(({bank,values})=>({bank,values}));
     if(JSON.stringify(before)!==JSON.stringify(previous))throw Error('其他分頁已更新此時段，本次未儲存。請先記下本次修改，再重新整理網頁並比對。');
     if(!quotes.length&&(!before.length||request.clear!==true))throw Error('請先新增銀行報價。');
     const next=unique(quotes.map(q=>({date,slot,...checkedQuote(q)})));
-    localStorage.setItem(storageKey,JSON.stringify({version:3,rows:[...rows.filter(r=>!same(r)),...next]}));
+    const updated=[...rows.filter(r=>!same(r)),...next];
+    localStorage.setItem(storageKey,JSON.stringify({version:3,rows:updated,
+      fixings:quoteFixings(updated,getView(snapshot).calendar,fixings)}));
   }
   const views=['CNY','USD','indication'];
   const triple=a=>Array.isArray(a)&&a.length===3&&a.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<1e8);
@@ -228,13 +246,17 @@ const SwapSite = (() => {
     }
     const warnings=[];
     if(today>=x.nextBusinessDay&&clock>='10:00'||today>x.nextBusinessDay)warnings.push('最新雲端資料尚未送達，請留意牌告日期。');
-    let personal=[];
-    try{personal=records()}catch{warnings.push('瀏覽器無法讀取此裝置的報價紀錄。')}
+    let personal=[],fixings={};
+    try{
+      const book=records();
+      personal=book.rows;
+      fixings=quoteFixings(personal,calendar,book.fixings);
+    }catch{warnings.push('瀏覽器無法讀取此裝置的報價紀錄。')}
     const part=k=>({today,quotes:personal.filter(r=>r.slot===k),history:calendar.filter(d=>d[k]).map(d=>({
       date:d.date,stamp:d[k].stamp,terms:d[k].values.map(estimate=>({estimate}))
     }))});
     const first=calendar[0];
-    return {...part('am'),noon:part('noon'),currency,calendar,clock,weekend:first.weekend,holiday:first.holiday,
+    return {...part('am'),noon:part('noon'),currency,calendar,clock,quoteFixings:fixings,weekend:first.weekend,holiday:first.holiday,
       trend:view.trend,projection:projection(outlook(view,today),view.trend.rows),
       archive:view.archive,auto:first.noon?'noon':'am',checked:x.checked,
       refreshing:false,taibor:x.taibor,problem:warnings.join(' '),method:'public-mid-median'};
